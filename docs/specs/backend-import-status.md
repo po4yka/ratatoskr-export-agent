@@ -1,0 +1,41 @@
+# Backend import status
+
+The status of each archive as the agent knows it, from its own journal and from valid Platform
+operation answers. The user sees it as one menu row per archive.
+
+## Status of an archive
+
+| Platform operation status | Status in the agent | Menu text |
+| --- | --- | --- |
+| none, before the upload | `archived` (local) | Archived locally |
+| none, during the upload | `uploading` (local) | Uploading |
+| `accepted`, `queued`, `running` | `processing` | Processing |
+| `succeeded` or `partially_succeeded`, valid summary, `completeness` is `complete` | `importedComplete` | Imported complete |
+| the same, any other valid completeness | `importedWithGaps`, with the reported gap count | Imported with gaps |
+| the same, no valid summary | `unverified` | Import status unverified |
+| `failed`, `cancelled` | `failed` | Import failed |
+
+- `importedComplete`, `importedWithGaps`, `failed` and `unverified` are terminal. `unverified` is
+  never presented as a completed import.
+- A summary is valid only in a result of kind `ai_archive.import` whose `target` is
+  `ai_archive:<archive id>`, with a UUID archive id, a provider and no negative count. `complete` needs
+  a gap count of 0. `conversations_complete`, `structurally_partial`, `assets_partial`, `unknown` and
+  `failed_validation` need a gap count above 0.
+- The backend error text is never shown.
+
+## Polling
+
+- The agent polls `GET /v1/operations/{id}` for an uploaded archive until its status is terminal.
+- It stores the last valid observation: the operation id, the status and the observation time. The menu
+  row shows that time as "last known".
+- When a poll is unreachable or its answer is invalid, the stored observation stays as it is. The agent
+  never invents a newer processing, complete, partial or failed state.
+- A terminal status never changes to another status. An answer with an older `status_changed_at` than
+  the stored one, or with none when one is stored, is ignored.
+
+## Where the status appears
+
+- The menu, the diagnostics and the notifications read the same durable state and show only
+  privacy-safe facts. The diagnostics show the queue counts.
+- A terminal result causes at most one generic notification. The rules are in
+  [terminal-import-notifications.md](terminal-import-notifications.md).
