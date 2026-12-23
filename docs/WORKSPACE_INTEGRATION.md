@@ -4,7 +4,7 @@ This repository owns the local macOS transport and distribution artifact. It doe
 
 ## Current state
 
-The workspace currently has no `workspace.toml`, `workspace.lock`, submodule pin set, or runnable `ws` integration profile. This repository's product CI is real, but neither a push nor a notarized Export Agent ZIP proves that compatible Platform and archive-service commits have run together. No workspace changeset is needed for this change's behavior because it changes no shared contract; a future pin/integration rollout must create one when the harness exists.
+The workspace pins this repository at `repos/clients/export-agent` and holds the `export-agent-product` integration profile, which `integration/run-export-agent-product.sh` runs on macOS with Docker. No composed run of that profile is recorded, so the synthetic flow below has no evidence yet. Neither a push nor a notarized Export Agent ZIP proves that compatible Platform and archive-service commits have run together. A pin or rollout that depends on a shared contract needs a workspace changeset.
 
 ## Compatibility responsibilities
 
@@ -12,9 +12,9 @@ The workspace currently has no `workspace.toml`, `workspace.lock`, submodule pin
 |---|---|---|
 | Export Agent | Preserve and hash bytes, use existing device pairing/upload fixtures, project backend completeness truthfully, package the sandboxed app | Local tests and repository CI; notarization blocked on owner secrets |
 | Contracts | Current blob-transfer and AI-archive operation/completeness shapes | Existing contract sources and fixtures; no change in this slice |
-| Platform | Authenticated public device, upload, and operation boundary | Fixture-backed consumer behavior; live composition remains pending |
+| Platform | Authenticated public device, upload, and operation boundary | Fixture-backed consumer behavior; a live run remains pending |
 | ChatGPT/Claude archive services | Provider parsing and completeness authority | Owned by service repositories; no local parser added |
-| Workspace harness | Pin exact compatible commits and run one synthetic end-to-end export | Not implemented |
+| Workspace harness | Pin exact compatible commits and run one synthetic end-to-end export | Pins and the `export-agent-product` profile exist; no composed run is recorded |
 
 Old agents remain compatible because this change adds no server field, route, idempotency rule, or archive semantic. They do not gain sandbox packaging or the manual update action and continue operating according to their installed local behavior. Servers require no dual routing or version negotiation.
 

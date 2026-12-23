@@ -2,7 +2,7 @@
 
 `ratatoskr-export-agent` is the local macOS companion for importing official ChatGPT and Claude data exports into Ratatoskr. It watches a user-controlled inbox, identifies provider archives, verifies and submits them to the local Ratatoskr deployment, preserves the original files, and reports backup freshness and import completeness.
 
-> **Status:** bootstrap core delivered as a SwiftPM package. It includes the menu-bar shell, watched-folder configuration and observation, completed-download checks, streaming fingerprinting, bounded classification, immutable local preservation, a fail-closed journal, resumable queue primitives, device pairing/Keychain support, operation polling, local reminders, operational diagnostics, and a manual update link. The repository packages a sandboxed `.app`, validates its three-entitlement allowlist, and provides fail-closed Developer ID/notarization CI. Owner signing and notary credentials are absent, so no notarized artifact has been produced. Authenticated live archive upload composition, background lifecycle wiring, clean-machine distribution acceptance, and workspace pinning remain pending.
+> **Status:** the product runtime is implemented as a SwiftPM package and tested in CI: folder watching, stability checks, immutable local preservation, the fail-closed journal, device pairing with Keychain, authenticated resumable upload, operation polling, reminders, diagnostics, a manual update link, and the `cli` channel of an Obsidian vault. The repository packages a sandboxed `.app` with a three-entitlement allowlist and has fail-closed Developer ID and notarization CI. Backup-age reports are not implemented yet. Not proven yet: a notarized artifact (the owner credentials are absent), clean-machine acceptance, and a live run against Platform and the archive services.
 
 > [!IMPORTANT]
 > **Ratatoskr is in development.** No database holds data that has to survive a schema change.
@@ -50,33 +50,21 @@ It does not automate provider login, request passwords, capture browser cookies,
 - notify when a downloaded export has not yet been imported;
 - operate without provider passwords, cookies, or long-lived browser credentials.
 
-## Proposed components
+## Components
 
-The repository is expected to contain a native macOS application and a narrowly scoped background component:
+One menu-bar application runs the watcher, the upload queue and the vault channel in its own process.
+There is no LaunchAgent, XPC helper or privileged helper. The user can turn on launch at login in the
+settings, which registers the app itself as a login item.
 
 ```text
 ratatoskr-export-agent/
-├── App/
-│   ├── SwiftUI interface
-│   ├── account and endpoint settings
-│   ├── inbox management
-│   ├── import history
-│   └── completeness reports
-├── Agent/
-│   ├── filesystem observation
-│   ├── archive fingerprinting
-│   ├── upload queue
-│   ├── retry policy
-│   └── notifications
-├── Shared/
-│   ├── models
-│   ├── Ratatoskr API client
-│   ├── Keychain access
-│   └── diagnostics
-└── Tests/
+├── Sources/AgentCore/              # watching, archive, journal, upload, pairing, vault channel
+├── Sources/AgentLog/               # redacted unified logging
+├── Sources/RatatoskrExportAgent/   # menu, settings, pairing and diagnostics UI
+├── Tests/                          # XCTest targets and distribution checks
+├── Distribution/                   # Info.plist template and entitlements
+└── scripts/distribution/           # packaging, signing, notarization and acceptance
 ```
-
-The final process topology may use one app with a login item, a LaunchAgent, or an XPC helper. The least privileged reliable design should be selected during implementation.
 
 ## Inbox model
 
@@ -88,17 +76,18 @@ The user explicitly chooses a directory such as:
 
 The agent observes new regular files and waits for the download to become stable before processing. It never recursively scans the entire home directory by default.
 
-A local archive layout may use:
+The agent keeps its copies in the `Ratatoskr/ExportAgent/archives` folder of the application support
+directory:
 
 ```text
-~/Documents/Ratatoskr Exports/
+archives/
 ├── chatgpt/
 │   └── 2026/08/<sha256>.zip
 └── claude/
     └── 2026/08/<sha256>.zip
 ```
 
-The exact original bytes are preserved. Renaming or organization metadata is stored separately and never changes the calculated hash.
+The exact original bytes are preserved. Organization metadata is stored separately and never changes the calculated hash.
 
 ## Detection and routing
 
@@ -121,29 +110,21 @@ Provider services own schema detection, safe extraction, normalized import, comp
 
 ## Local processing flow
 
+A candidate waits until it is stable. Then the agent classifies it, preserves a verified copy, and
+moves its journal entry through these states:
+
 ```text
-observed
-  -> waiting_for_stable_file
-  -> fingerprinting
-  -> duplicate_check
-  -> ready_to_upload
+discovered
+  -> archived
+  -> hashed
+  -> queued
   -> uploading
-  -> operation_running
-  -> imported
-  -> archived_locally
+  -> uploaded
+  -> confirmed
 ```
 
-Failure states remain recoverable:
-
-```text
-unsupported
-unsafe_or_too_large
-upload_failed
-server_rejected
-import_partial
-import_failed
-archive_move_failed
-```
+A queued entry can also be paused, cancelled or failed, and each of these stops automatic work. The
+import result is a separate fact: processing, complete, with gaps, failed or unverified.
 
 The agent stores a local journal so restarts do not duplicate work or lose the relationship between a file, upload operation, and final import report.
 
@@ -151,14 +132,14 @@ The agent stores a local journal so restarts do not duplicate work or lose the r
 
 The agent communicates only with `ratatoskr-platform` through the public local API.
 
-A planned flow:
+The flow:
 
 1. authenticate as a registered local device;
 2. create an AI-archive import operation with an idempotency key;
 3. stream or upload the file using a bounded request;
 4. verify the server-reported SHA-256 matches the local hash;
 5. follow operation progress;
-6. retrieve the resulting provider export and completeness report;
+6. read the bounded completeness summary of the result;
 7. mark the local journal entry complete.
 
 The agent never writes directly to ChatGPT/Claude database schemas or BlobStore paths.
@@ -256,9 +237,9 @@ the plugin (workspace change `add-notes-vault-connections`, OBS-023).
 
 ## Duplicate handling
 
-The archive hash is the primary duplicate identity. Before upload, the agent asks Ratatoskr whether the content hash is already present.
+The archive hash is the primary duplicate identity. The journal holds one entry per hash, so a known archive is not queued again, and the idempotency key derives from the hash, so a repeated request does not start a second import.
 
-Outcomes:
+Intended outcomes:
 
 - **new archive:** upload and import;
 - **already imported:** link the local file to the existing snapshot and skip upload;
@@ -389,15 +370,15 @@ and stays quiet when notifications are denied or the folder is snoozed.
 
 ## Workspace integration
 
-The product CI now covers Swift and unsigned distribution behavior. The planned workspace harness
-still does not exist and therefore cannot pin this Export Agent with compatible Platform, ChatGPT,
-Claude, and AI-archive commits or run the synthetic vertical flow. [Workspace integration notes](docs/WORKSPACE_INTEGRATION.md)
+The product CI covers Swift and unsigned distribution behavior. `ratatoskr-workspace` pins this
+repository at `repos/clients/export-agent` with compatible service commits and holds the
+`export-agent-product` integration profile, but no composed run of that profile is recorded. [Workspace integration notes](docs/WORKSPACE_INTEGRATION.md)
 define compatibility, rollout, rollback, privacy, and the evidence required before claiming that
 integration. Real personal exports remain outside repositories and public CI.
 
 ## Project status
 
-The local workflow, sandbox bundle structure, manual update action, and release pipeline now exist.
+The local workflow, the authenticated upload client, the vault channel, the sandbox bundle structure, the manual update action, and the release pipeline exist.
 Local and normal-CI checks cannot sign or notarize without owner material; see
 [distribution evidence and blockers](docs/DISTRIBUTION.md). A push is not proof of hosted notarization,
 clean-machine acceptance, live archive integration, or workspace compatibility.

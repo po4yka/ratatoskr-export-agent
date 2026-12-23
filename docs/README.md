@@ -7,6 +7,7 @@
 - `DATA_MODEL.md` — local journal and preferences.
 - `THREAT_MODEL.md` — filesystem, credential, upload, privacy, and update risks.
 - `TESTING.md` — file, journal, network, lifecycle, and packaging tests.
+- `ENGINEERING_RULES.md` — detailed subsystem rules that `AGENTS.md` points to.
 - `DISTRIBUTION.md` — bundle, signing, notarization, owner blockers, evidence, and recovery.
 - `WORKSPACE_INTEGRATION.md` — compatibility, rollout, rollback, privacy, and integration evidence.
 - `IMPLEMENTATION_PLAN.md` — ordered macOS vertical slices.

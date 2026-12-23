@@ -10,9 +10,13 @@ Device pairing/refresh/revoke, upload create/resume/complete, operation status, 
 
 Retry classification: only a `401` carrying Platform's `platform.auth.unauthenticated` envelope costs the device pairing; any other `401` is unavailable and retried. `413` and `403` are permanent upload failures that need attention. See the README section "Which responses cost the pairing and which stop an upload".
 
+## Obsidian vault
+
+Security-scoped vault folder, FSEvents changes, the notes connection and its device queue through Platform, the Obsidian CLI for writes that change links, and `obsidian.json` only after the user grants it. `README.md` (Obsidian vaults) has the behavior.
+
 ## OS
 
-Keychain, notifications, background task/lifecycle, sleep/wake, app launch, optional helper/LaunchAgent only after an ADR.
+Keychain, notifications, sleep/wake, app launch, and opt-in launch at login. A helper or LaunchAgent needs an ADR.
 
 ## Rules
 

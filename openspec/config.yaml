@@ -4,13 +4,13 @@ references:
   - { id: ratatoskr-workspace, remote: "git@github.com:po4yka/ratatoskr-workspace.git" }
 
 context: |
-  `ratatoskr-export-agent` — The local macOS companion that imports official ChatGPT and Claude data exports. It watches a user-controlled inbox, identifies provider archives, verifies and submits them, preserves the originals, and reports backup freshness and import completeness.
+  `ratatoskr-export-agent` — The local macOS companion that imports official ChatGPT and Claude data exports. It watches a user-controlled inbox, identifies provider archives, verifies and submits them, preserves the originals, and reports import completeness. It is also the `cli` channel that syncs an Obsidian vault with ratatoskr-notes.
 
-  Stack: Swift 6, SwiftUI/AppKit where necessary, structured concurrency, FileManager/FileCoordinator, a durable local journal, Keychain, URLSession, background scheduling, unified logging, XCTest.
+  Stack: Swift 6 on macOS 14 or later, SwiftUI/AppKit, structured concurrency, FileManager and FSEvents, a durable JSON-lines journal, Keychain, URLSession, unified logging, XCTest.
 
-  This repository holds no code yet. Its documents describe intent; a change here plans behaviour, and the first code arrives with its own ci.yml, its lint configuration carrying the size limits, and its tests.
+  The product runtime is implemented in `Sources/` and tested in `Tests/`. No notarized build and no live run against Platform exist yet; `README.md` (Project status) states what is not proven.
 
-  No product gate or .github/workflows/ci.yml exists yet. Current validation is `openspec validate --all --strict` and `openspec validate --archived`; the first scaffold adds its product command list and matching CI gate.
+  `DEVELOPMENT.md` (Commands CI runs) is the product gate, and `.github/workflows/ci.yml` fails when the two differ. OpenSpec validation is `openspec validate --all --strict` and `openspec validate --archived`.
 
   Development status, binding and overriding anything that plans otherwise: one version only — no v2, no version negotiation, no deprecation window; no database migrations — a schema change edits the schema definition in place; the product is Ratatoskr and never "Ratatoskr Next". Only the repository owner changes this status.
 

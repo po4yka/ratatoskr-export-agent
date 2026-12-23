@@ -3,10 +3,11 @@
 Required tests:
 
 - File events, temporary extensions, stable-size timing, duplicate notifications, permission loss, symlinks, low disk, and atomic moves.
-- Streaming hash, duplicate archive identity, post-move/upload verification.
+- Streaming hash, duplicate archive identity, filename collisions, atomic publication, and post-move/upload verification.
 - Journal transaction/state handling against the current schema, crash at every transition, restart recovery, retry schedule, cancellation.
 - Keychain pairing/rotation/revoke and no-secret diagnostics.
-- Upload chunk/resume/idempotency, offline/timeout/TLS/error classification, backend operation polling.
+- Vault channel writes with a wrong base hash, an unsafe path, a delete to the trash, and kept results.
+- Upload chunk/resume/idempotency, offline/timeout/TLS/error classification, backend operation polling, repeated and out-of-order operation updates, and the display of a partial or incomplete result.
 - Notification privacy plus watched-item reminder threshold, suppression, snooze, and rearm behavior.
 - Diagnostics assembly for mixed folder permission, notification, disk, journal, queue, and manual-update/version states.
 - Support-report canaries proving default filename/path/content/URL/credential/full-digest redaction,

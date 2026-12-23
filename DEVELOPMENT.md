@@ -1,11 +1,12 @@
 # Developing Ratatoskr Export Agent
 
 > Status: Active
-> Last reviewed: 2026-08-31
+> Last reviewed: 2026-12-23
 
-The product runtime now composes folder watching, immutable preservation, mixed-provider journal
+The product runtime composes folder watching, immutable preservation, mixed-provider journal
 routing, Platform device pairing, authenticated operation-bound resumable upload, durable import polling,
-gentle local watched-item reminders, and an operational Diagnostics panel. The panel exposes typed
+gentle local watched-item reminders, the `cli` channel of an Obsidian vault, and an operational
+Diagnostics panel. The panel exposes typed
 permission, disk, journal, and queue facts and can preview then atomically save a redacted-by-construction support report.
 Terminal notices and reminders respect the existing macOS permission decision and never request
 permission themselves. The app exposes manual release discovery and has sandbox bundle, signing,
@@ -13,9 +14,9 @@ notarization, immutable GitHub Release, and clean-machine acceptance automation 
 Owner credentials, a hosted notarized artifact, a separate-Mac acceptance run, and live
 Platform/receiver integration remain pending external evidence.
 
-## Intended toolchain
+## Toolchain
 
-Swift 6, SwiftUI/AppKit where necessary, structured concurrency, FileManager/FileCoordinator, a durable local journal, Keychain, URLSession, background scheduling, unified logging, XCTest, and Xcode command-line signing/notarization tools.
+macOS 14 or later, Swift 6, SwiftUI and AppKit, structured concurrency, FileManager and FSEvents, a durable JSON-lines journal, Keychain, URLSession, unified logging, XCTest, and the Xcode command-line signing and notarization tools. The package has no third-party dependency.
 
 ## Code size limits
 

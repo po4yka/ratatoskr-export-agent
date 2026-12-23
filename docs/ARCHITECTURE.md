@@ -1,6 +1,6 @@
 # Ratatoskr Export Agent Architecture
 
-> Status: target architecture. This repository is in architecture bootstrap; the document defines the intended macOS application, background agent, local journal, upload, and security boundaries.
+> Status: target architecture, partly implemented. `README.md` (Components and Project status) states what exists today; where the two differ, this document describes the target.
 
 ## 1. Purpose
 
@@ -72,7 +72,7 @@ ratatoskr-export-agent/
 └── project configuration
 ```
 
-The exact Xcode/SwiftPM layout may evolve, but domain, filesystem, network, and UI concerns remain separable and testable.
+This is the target decomposition. Today one SwiftPM package holds `AgentCore`, `AgentLog` and the app target, and there is no separate helper. Domain, filesystem, network, and UI concerns remain separable and testable.
 
 ## 4. Runtime components
 
@@ -231,7 +231,7 @@ Duplicate detection never deletes user files automatically.
 
 ## 10. Local immutable archive
 
-After successful hashing, the agent can preserve the original bytes in a user-selected archive layout.
+After successful hashing, the agent preserves the original bytes. Today the archive root is a folder of the application support directory, and the record of each copy is its journal entry; a user-selected root and the `manifests/` folder below are the target.
 
 ```text
 <archive-root>/
@@ -253,7 +253,7 @@ The local copy complements server/off-host backup; it is not proof that server i
 
 ## 11. Durable journal
 
-A local SQLite or equivalent journal is the source of truth for agent workflow.
+The journal is the source of truth for agent workflow. Today it is one append-only JSON-lines file with a checksum per record, `archive-journal.jsonl`, and its states are the `JournalState` enum. The entities and the state machine below are the target.
 
 Suggested entities:
 
@@ -687,7 +687,8 @@ network seam. Optional detail selection is per item and field; paths and credent
 ADR-0007 selects a direct-distribution notarized app with App Sandbox. The committed entitlement
 allowlist grants only sandbox containment, user-selected read/write access, and outbound network client
 access. Persistent folder authority remains in security-scoped bookmarks; Keychain uses the app's
-default access boundary. There is no privileged helper, login item, broad Downloads/home grant,
+default access boundary. The user can opt in to launch at login, which registers the app itself. There is no
+privileged helper, LaunchAgent, broad Downloads/home grant,
 incoming network grant, update feed, or updater process.
 
 SwiftPM remains the build graph. Normal CI assembles and smoke-tests an ad hoc sandbox bundle but

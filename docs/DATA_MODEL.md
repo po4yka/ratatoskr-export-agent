@@ -11,7 +11,7 @@
 
 ## Sensitive storage
 
-Device tokens/keys and pairing material live only in Keychain. Local database contains references, never secret bytes or archive content.
+Device tokens/keys and pairing material live only in Keychain. The journal and the other local files contain references, never secret bytes or archive content.
 
 ## Constraints
 
