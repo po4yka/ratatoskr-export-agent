@@ -95,7 +95,8 @@ public struct AgentConfiguration: Equatable, Sendable {
       uploadChunkBytes: document.uploadChunkBytes,
       maxUploadBytesPerSecond: document.maxUploadBytesPerSecond,
       maxArchiveStoreBytes: document.maxArchiveStoreBytes
-        ?? Self.defaultMaxArchiveStoreBytes
+        ?? Self.defaultMaxArchiveStoreBytes,
+      maxSessionReopens: document.maxSessionReopens ?? Self.defaultMaxSessionReopens
     )
   }
 }
