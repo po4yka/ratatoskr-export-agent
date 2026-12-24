@@ -8,6 +8,7 @@ operation answers. The user sees it as one menu row per archive.
 | Platform operation status | Status in the agent | Menu text |
 | --- | --- | --- |
 | none, before the upload | `archived` (local) | Archived locally |
+| none, while the server [has no room](durable-offline-upload-queue.md#the-server-has-no-room) | `archived` (local) | Waiting: the server has no room for this archive |
 | none, during the upload | `uploading` (local) | Uploading |
 | `accepted`, `queued`, `running` | `processing` | Processing |
 | `succeeded` or `partially_succeeded`, valid summary, `completeness` is `complete` | `importedComplete` | Imported complete |

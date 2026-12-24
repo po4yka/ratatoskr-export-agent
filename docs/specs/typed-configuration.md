@@ -9,9 +9,9 @@ these rules.
 | --- | --- | --- |
 | `schemaVersion` | required, must be 1 | none |
 | `backendBaseURL` | optional HTTPS origin | none |
-| `maxArchiveBytes` | required, above 0 | 2 GiB |
+| `maxArchiveBytes` | required, above 0 | 10 GiB |
 | `maxConcurrentUploads` | required, at least 1 | 2 |
-| `uploadChunkBytes` | required, 65,536 to 16 MiB | 1 MiB |
+| `uploadChunkBytes` | required, 65,536 to 16 MiB; a new value applies to new sessions, see [Chunk size](resumable-archive-upload.md#chunk-size) | 4 MiB |
 | `maxUploadBytesPerSecond` | required, 1 byte to 128 MiB, and not below `uploadChunkBytes` | 8 MiB |
 | `maxArchiveStoreBytes` | optional, above 0 | 20 GiB, also when the file omits the field |
 | `maxSessionReopens` | optional, 0 to 10; each reopen sends the archive again | 3, also when the file omits the field |

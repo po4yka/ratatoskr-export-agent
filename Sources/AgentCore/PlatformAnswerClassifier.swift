@@ -23,6 +23,8 @@ struct PlatformAnswerClassifier {
     let retryable: Bool
   }
 
+  private static let storageFullCode = "platform.ai_archive.storage_full"
+
   let route: PlatformArchiveRoute
   let statusCode: Int
   let body: Data
@@ -61,7 +63,9 @@ struct PlatformAnswerClassifier {
   private var envelopeOrStatusClass: any Error {
     let statusRetryable = statusCode == 408 || statusCode == 429 || statusCode >= 500
     let envelope = try? JSONDecoder().decode(Envelope.self, from: body)
-    return (envelope?.retryable ?? statusRetryable) ? retryableError : PlatformDeviceTransportError.refusedPermanently
+    guard envelope?.retryable ?? statusRetryable else { return PlatformDeviceTransportError.refusedPermanently }
+    return envelope?.code == Self.storageFullCode
+      ? BlobReceiptTransportError.storageFull(retryAfter: retryAfter) : retryableError
   }
 
   private var retryableError: any Error {

@@ -71,7 +71,7 @@ public struct OperationBoundArchiveSubmitter {
       provider: provider, fingerprint: entry.fingerprint, idempotencyKey: entry.idempotencyKey
     )
     _ = try journal.bindBackendOperation(entryID: entryID, operationID: prepared.operationID)
-    _ = try await ResumableArchiveUploader(chunkSize: 1_048_576).upload(
+    _ = try await ResumableArchiveUploader(chunkSize: AgentConfiguration.defaultUploadChunkBytes).upload(
       archiveURL: URL(filePath: path), fingerprint: entry.fingerprint,
       mediaType: "application/zip", idempotencyKey: entry.idempotencyKey,
       transport: OperationReceiptTransport(

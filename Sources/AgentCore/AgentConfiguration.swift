@@ -10,7 +10,7 @@ public struct AgentConfiguration: Equatable, Sendable {
   /// Base URL of the Ratatoskr Platform API. Nil while unconfigured.
   public var backendBaseURL: URL?
 
-  /// Largest archive accepted for upload, in bytes. The 2 GiB default equals Platform's default
+  /// Largest archive accepted for upload, in bytes. The 10 GiB default equals Platform's default
   /// archive ceiling; a Platform that still answers 413 stops automatic retry for that archive.
   public var maxArchiveBytes: Int
 
@@ -31,11 +31,13 @@ public struct AgentConfiguration: Equatable, Sendable {
   public var maxSessionReopens: Int
 
   /// Documented defaults applied when no configuration file exists: no
-  /// backend URL yet, a 2 GiB archive ceiling, and up to two concurrent
+  /// backend URL yet, a 10 GiB archive ceiling, and up to two concurrent
   /// uploads.
   /// Documented default store budget applied when the field is absent.
   public static let defaultMaxArchiveStoreBytes = 20 * 1024 * 1024 * 1024
-  public static let defaultUploadChunkBytes = 1_048_576
+  public static let defaultMaxArchiveBytes = 10 * 1024 * 1024 * 1024
+  /// 2560 chunks for the largest archive; Edge takes at most 10000 (docs/specs/resumable-archive-upload.md).
+  public static let defaultUploadChunkBytes = 4 * 1_048_576
   public static let defaultMaxSessionReopens = 3
   public static let maximumSessionReopens = 10
   public static let defaultMaxUploadBytesPerSecond = 8 * 1_048_576
@@ -45,7 +47,7 @@ public struct AgentConfiguration: Equatable, Sendable {
 
   public static let defaultValue = AgentConfiguration(
     backendBaseURL: nil,
-    maxArchiveBytes: 2 * 1024 * 1024 * 1024,
+    maxArchiveBytes: Self.defaultMaxArchiveBytes,
     maxConcurrentUploads: 2,
     uploadChunkBytes: Self.defaultUploadChunkBytes,
     maxUploadBytesPerSecond: Self.defaultMaxUploadBytesPerSecond,

@@ -61,6 +61,8 @@ public struct BlobStoredReceipt: Equatable, Sendable {
 public enum BlobReceiptTransportError: Error, Equatable, Sendable {
   case unavailable
   case retryAfter(TimeInterval)
+  /// The receiver has no room for the archive now; a later try can succeed.
+  case storageFull(retryAfter: TimeInterval?)
   case expiredSession
   case authentication
   case policy

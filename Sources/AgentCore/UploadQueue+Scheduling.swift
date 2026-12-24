@@ -102,7 +102,7 @@ extension UploadQueue {
         BlobUploadSession(token: $0, chunkSizeBytes: checkpoint.chunkSizeBytes)
       }
     }
-    _ = try await ResumableArchiveUploader(chunkSize: chunkSize).upload(
+    _ = try await ResumableArchiveUploader(chunkSize: openChunkSize(for: entry)).upload(
       archiveURL: URL(filePath: path), fingerprint: entry.fingerprint, mediaType: "application/zip",
       idempotencyKey: openIdempotencyKey(for: entry), checkpoint: session, transport: transport,
       didOpenSession: { session in
@@ -126,6 +126,7 @@ extension UploadQueue {
     var next = previous.uploadCheckpoint ?? UploadCheckpoint(chunkSizeBytes: session.chunkSizeBytes)
     next.resumptionToken = session.token
     next.chunkSizeBytes = session.chunkSizeBytes
+    next.failureReason = nil
     // The failure count is of consecutive failures: a chunk the receiver took is progress. A bare status answer
     // that repeats what is already stored is not, or a permanently failing chunk upload would never run out.
     if indices.count > next.acknowledgedIndices.count { next.attemptCount = 0 }

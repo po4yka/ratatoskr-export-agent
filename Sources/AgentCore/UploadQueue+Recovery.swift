@@ -58,6 +58,8 @@ extension UploadQueue {
       return retryCheckpoint(from: checkpoint, at: now)
     case let BlobReceiptTransportError.retryAfter(retryAfter):
       return retryCheckpoint(from: checkpoint, at: now, retryAfter: retryAfter)
+    case let BlobReceiptTransportError.storageFull(retryAfter):
+      return retryCheckpoint(from: checkpoint, at: now, retryAfter: retryAfter, reason: .serverStorageFull)
     case BlobReceiptTransportError.expiredSession:
       return reopenCheckpoint(from: checkpoint, at: now)
     case is CancellationError:
@@ -72,13 +74,15 @@ extension UploadQueue {
   func retryCheckpoint(
     from checkpoint: UploadCheckpoint,
     at now: Date,
-    retryAfter: TimeInterval? = nil
+    retryAfter: TimeInterval? = nil,
+    reason: UploadCheckpoint.FailureReason? = nil
   ) -> UploadCheckpoint {
     var next = checkpoint
     next.attemptCount += 1
+    next.failureReason = reason
     if next.attemptCount > retryPolicy.maximumAttempts {
       next.control = .failed
-      next.failureReason = .retriesExhausted
+      next.failureReason = reason ?? .retriesExhausted
       next.nextRetryAt = nil
     } else {
       next.nextRetryAt = retryPolicy.nextEligible(at: now, attempt: next.attemptCount, retryAfter: retryAfter)
@@ -110,6 +114,13 @@ extension UploadQueue {
   func openIdempotencyKey(for entry: JournalEntry) -> String {
     let reopens = entry.uploadCheckpoint?.sessionReopens ?? 0
     return reopens == 0 ? entry.idempotencyKey : "\(entry.idempotencyKey)/session-\(reopens)"
+  }
+
+  /// The chunk size of the next session open. Platform may have the session of an open whose answer was lost, and it
+  /// refuses another size for that session, so an entry with an operation repeats the size that it stored.
+  func openChunkSize(for entry: JournalEntry) -> Int {
+    guard entry.operationID != nil, let checkpoint = entry.uploadCheckpoint else { return chunkSize }
+    return checkpoint.chunkSizeBytes
   }
 
   func ensureCheckpoint(entryID: UUID, now: Date) throws {
