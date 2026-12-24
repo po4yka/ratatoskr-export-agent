@@ -1,13 +1,24 @@
 import Foundation
 
 extension UploadQueue {
-  func recordFailure(entryID: UUID, error: Error, now: Date) async {
+  func recordFailure(entryID: UUID, error: Error, now: Date) {
     guard let current = journal.entries.first(where: { $0.id == entryID }),
           current.state == .uploading else { return }
     let checkpoint = current.uploadCheckpoint ?? UploadCheckpoint(chunkSizeBytes: chunkSize)
-    let next = retryCheckpoint(for: error, from: checkpoint, at: now)
+    var next = retryCheckpoint(for: Task.isCancelled ? interruption(of: error) : error, from: checkpoint, at: now)
+    if let control = requestedControls[entryID] {
+      next.control = control
+      next.failureReason = nil
+    }
     _ = try? journal.deferRetry(entryID: entryID, upload: next)
-    publishStatus()
+  }
+
+  /// A cancelled request looks like a lost connection. The agent stopped it itself, so it is not a failed attempt.
+  private func interruption(of error: Error) -> Error {
+    switch error {
+    case BlobReceiptTransportError.unavailable, PlatformDeviceTransportError.unavailable: CancellationError()
+    default: error
+    }
   }
 
   func retryCheckpoint(for error: Error, from checkpoint: UploadCheckpoint, at now: Date) -> UploadCheckpoint {
@@ -19,7 +30,7 @@ extension UploadQueue {
       return retryCheckpoint(from: checkpoint, at: now, retryAfter: retryAfter)
     case BlobReceiptTransportError.expiredSession:
       return reopenCheckpoint(from: checkpoint, at: now)
-    case BlobReceiptTransportError.capacityUnavailable:
+    case is CancellationError:
       next.nextRetryAt = now
     default:
       next.control = .failed

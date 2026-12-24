@@ -42,13 +42,13 @@ final class UploadRetryBoundTests: XCTestCase {
     XCTAssertEqual(checkpoint.failureReason, .retriesExhausted)
   }
 
-  func testRetryAfterFailuresCountAndCapacityDeferralsDoNot() async throws {
+  func testRetryAfterFailuresCountAndInterruptionsDoNot() async throws {
     let scenario = try PlatformArchiveScenario.make()
     let now = Date(timeIntervalSince1970: 100)
     let atTheBound = UploadCheckpoint(chunkSizeBytes: 65536, attemptCount: 24)
 
     let deferred = await scenario.queue.retryCheckpoint(
-      for: BlobReceiptTransportError.capacityUnavailable, from: atTheBound, at: now
+      for: CancellationError(), from: atTheBound, at: now
     )
     XCTAssertEqual(deferred.control, .active)
     XCTAssertEqual(deferred.attemptCount, 24)
@@ -69,7 +69,7 @@ final class UploadRetryBoundTests: XCTestCase {
       journal: journal,
       transport: OneChunkPerRunTransport(),
       retryPolicy: UploadRetryPolicy(initialDelay: 1, maximumDelay: 1),
-      limiter: UploadAdmissionLimiter(maximumActive: 2, bytesPerTick: 1000),
+      limiter: UploadAdmissionLimiter(maximumActive: 2, bytesPerSecond: 1000),
       chunkSize: 1
     )
     for run in 1...27 { _ = await queue.runEligible(now: Date(timeIntervalSince1970: TimeInterval(run * 10))) }

@@ -20,7 +20,7 @@ public struct AgentConfiguration: Equatable, Sendable {
   /// Fixed receipt-protocol chunk size used for streamed archive bodies.
   public var uploadChunkBytes: Int
 
-  /// Aggregate queue admission budget, in bytes per scheduler tick.
+  /// The rate that all uploads together keep, in bytes per second of real time.
   public var maxUploadBytesPerSecond: Int
 
   /// Maximum total bytes the immutable local archive store may hold.

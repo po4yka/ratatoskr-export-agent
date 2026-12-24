@@ -19,7 +19,7 @@ final class UploadQueueIntegrationTests: XCTestCase {
       journal: journal,
       transport: harness,
       retryPolicy: UploadRetryPolicy(initialDelay: 5, maximumDelay: 60),
-      limiter: UploadAdmissionLimiter(maximumActive: 1, bytesPerTick: 131_072),
+      limiter: UploadAdmissionLimiter(maximumActive: 1, bytesPerSecond: 65536, clock: ManualUploadClock().clock),
       chunkSize: 65536
     )
     let now = Date(timeIntervalSince1970: 1000)
@@ -31,50 +31,15 @@ final class UploadQueueIntegrationTests: XCTestCase {
     XCTAssertEqual(deferred.state, .queued)
     XCTAssertEqual(deferred.uploadCheckpoint?.resumptionToken, "queue-session")
     XCTAssertEqual(deferred.uploadCheckpoint?.acknowledgedIndices, [0])
-    XCTAssertEqual(deferred.uploadCheckpoint?.nextRetryAt, now.addingTimeInterval(5))
+    // The second chunk waited one second for the rate, and the retry delay starts at the failure.
+    XCTAssertEqual(deferred.uploadCheckpoint?.nextRetryAt, now.addingTimeInterval(6))
 
-    _ = await queue.runEligible(now: now.addingTimeInterval(5))
+    _ = await queue.runEligible(now: now.addingTimeInterval(6))
 
     let completedEntries = await queue.entries()
     XCTAssertEqual(completedEntries.single?.state, .uploaded)
     let sentIndices = await harness.sentIndices
     XCTAssertEqual(sentIndices, [0, 1])
-  }
-
-  func testBandwidthCapDefersUnreadChunksUntilNextSchedulerTick() async throws {
-    let bytes = Data(repeating: 3, count: 130_000)
-    let archiveURL = try write(bytes)
-    let fingerprint = ArchiveFingerprint(sha256Hex: digest(bytes), byteSize: bytes.count)
-    let journal = try LocalArchiveJournal.open(
-      at: FileManager.default.temporaryDirectory.appending(path: "bandwidth-\(UUID().uuidString)")
-    )
-    var entry = try journal.discover(fingerprint: fingerprint, routing: fixtureRouting(), managedArchiveURL: archiveURL)
-    for state in [JournalState.archived, .hashed, .queued] {
-      entry = try journal.advance(entryID: entry.id, to: state)
-    }
-    let harness = QueueReceiptHarness(fingerprint: fingerprint)
-    let queue = UploadQueue(
-      journal: journal,
-      transport: harness,
-      retryPolicy: UploadRetryPolicy(),
-      limiter: UploadAdmissionLimiter(maximumActive: 1, bytesPerTick: 65536),
-      chunkSize: 65536
-    )
-    let now = Date(timeIntervalSince1970: 2000)
-
-    _ = await queue.runEligible(now: now)
-
-    let deferredEntries = await queue.entries()
-    let firstTickBytes = await harness.receivedByteCount
-    XCTAssertEqual(deferredEntries.single?.state, .queued)
-    XCTAssertEqual(firstTickBytes, 65536)
-
-    _ = await queue.runEligible(now: now.addingTimeInterval(1))
-
-    let completedEntries = await queue.entries()
-    let receivedByteCount = await harness.receivedByteCount
-    XCTAssertEqual(completedEntries.single?.state, .uploaded)
-    XCTAssertEqual(receivedByteCount, bytes.count)
   }
 
   func testPermanentFailureStopsAutomaticRetryUntilExplicitRetry() async throws {
@@ -93,7 +58,7 @@ final class UploadQueueIntegrationTests: XCTestCase {
       journal: journal,
       transport: transport,
       retryPolicy: UploadRetryPolicy(),
-      limiter: UploadAdmissionLimiter(maximumActive: 1, bytesPerTick: 65536),
+      limiter: UploadAdmissionLimiter(maximumActive: 1, bytesPerSecond: 65536),
       chunkSize: 65536
     )
     let now = Date(timeIntervalSince1970: 3000)
@@ -157,13 +122,6 @@ private actor QueueReceiptHarness: BlobReceiptTransport {
 
   func finalize(token _: String) async throws -> BlobStoredReceipt {
     BlobStoredReceipt(sha256Hex: fingerprint.sha256Hex, byteSize: fingerprint.byteSize, reference: "stored")
-  }
-
-  var receivedByteCount: Int {
-    received.count == 0 ? 0 : received.reduce(0) { total, index in
-      let remaining = fingerprint.byteSize - index * 65536
-      return total + min(65536, remaining)
-    }
   }
 }
 

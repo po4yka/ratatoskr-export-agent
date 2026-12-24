@@ -10,6 +10,14 @@ public actor UploadQueue {
   let limiter: UploadAdmissionLimiter
   let chunkSize: Int
   let maxSessionReopens: Int
+  /// The transfer of each entry that has an upload slot. It is the only thing that keeps an entry in `uploading`.
+  var running: [UUID: Task<Void, Never>] = [:]
+  /// What the user asked for while the transfer ran; it decides the state in which the entry returns to the queue.
+  var requestedControls: [UUID: UploadCheckpoint.Control] = [:]
+  var interruptions: Set<UploadInterruption> = []
+  var passCount = 0
+  /// The last pass that tried an entry, so that one pass never tries an entry twice.
+  var lastPass: [UUID: Int] = [:]
   var statusContinuations: [UUID: AsyncStream<UploadQueueStatus>.Continuation] = [:]
 
   public init(
@@ -34,7 +42,7 @@ public actor UploadQueue {
     transport: any BlobReceiptTransport,
     configuration: AgentConfiguration,
     retryPolicy: UploadRetryPolicy = UploadRetryPolicy(),
-    clock _: UploadClock = .continuous
+    clock: UploadClock = .continuous
   ) {
     self.journal = journal
     blobTransport = transport
@@ -42,7 +50,8 @@ public actor UploadQueue {
     self.retryPolicy = retryPolicy
     limiter = UploadAdmissionLimiter(
       maximumActive: configuration.maxConcurrentUploads,
-      bytesPerTick: configuration.maxUploadBytesPerSecond
+      bytesPerSecond: configuration.maxUploadBytesPerSecond,
+      clock: clock
     )
     chunkSize = configuration.uploadChunkBytes
     maxSessionReopens = configuration.maxSessionReopens
@@ -56,7 +65,7 @@ public actor UploadQueue {
     operationTransport: any PlatformArchiveOperationTransport,
     configuration: AgentConfiguration,
     retryPolicy: UploadRetryPolicy = UploadRetryPolicy(),
-    clock _: UploadClock = .continuous
+    clock: UploadClock = .continuous
   ) {
     self.journal = journal
     blobTransport = nil
@@ -64,7 +73,8 @@ public actor UploadQueue {
     self.retryPolicy = retryPolicy
     limiter = UploadAdmissionLimiter(
       maximumActive: configuration.maxConcurrentUploads,
-      bytesPerTick: configuration.maxUploadBytesPerSecond
+      bytesPerSecond: configuration.maxUploadBytesPerSecond,
+      clock: clock
     )
     chunkSize = configuration.uploadChunkBytes
     maxSessionReopens = configuration.maxSessionReopens
@@ -91,23 +101,5 @@ public actor UploadQueue {
         Task { await self?.removeStatusContinuation(id) }
       }
     }
-  }
-
-  public func pause(entryID: UUID, now: Date = Date()) throws {
-    try ensureCheckpoint(entryID: entryID, now: now)
-    _ = try journal.controlRetry(entryID: entryID, control: .paused, now: now)
-    publishStatus()
-  }
-
-  public func cancel(entryID: UUID, now: Date = Date()) throws {
-    try ensureCheckpoint(entryID: entryID, now: now)
-    _ = try journal.controlRetry(entryID: entryID, control: .cancelled, now: now)
-    publishStatus()
-  }
-
-  public func retryNow(entryID: UUID, now: Date = Date()) throws {
-    try ensureCheckpoint(entryID: entryID, now: now)
-    _ = try journal.controlRetry(entryID: entryID, control: .active, now: now)
-    publishStatus()
   }
 }

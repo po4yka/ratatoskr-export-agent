@@ -16,6 +16,7 @@ change when that state changes.
 
 - The percentage counts the acknowledged bytes of the running uploads.
 - An interrupted upload shows as a queued retry, never as complete.
-- "Uploads" offers Pause, Retry Now and Cancel for each queued archive that allows it.
+- "Uploads" offers Pause, Retry Now and Cancel for each queued archive that allows it, and Pause and Cancel
+  for a running upload.
 - The menu shows only counts, percentages, generic states and a local id of 8 characters. It never shows an
   archive filename, a path, archive content, a credential, a full digest or a private backend error.

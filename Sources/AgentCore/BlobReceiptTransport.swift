@@ -62,7 +62,6 @@ public enum BlobReceiptTransportError: Error, Equatable, Sendable {
   case unavailable
   case retryAfter(TimeInterval)
   case expiredSession
-  case capacityUnavailable
   case authentication
   case policy
   case validation

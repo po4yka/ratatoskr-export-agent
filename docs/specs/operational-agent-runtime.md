@@ -11,7 +11,10 @@ Obsidian vaults. Every user surface reads from it.
   evaluates the reminders.
 - Only one reconciliation runs at a time. Triggers that arrive meanwhile become one further pass, so an
   archive in flight never gets a second operation or upload.
-- Quit waits for the pass in progress, stops the components, and then ends the process.
+- A reconciliation starts the uploads and does not wait for them, so a long upload does not hold the
+  scans, the polling or the reminders. The operation of a finished upload is polled at the next
+  reconciliation.
+- Quit stops the running uploads at once, waits for the reconciliation in progress, stops the components, and then ends the process.
 
 ## From file to result
 

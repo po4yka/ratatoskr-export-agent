@@ -43,14 +43,14 @@ public struct UploadQueueStatus: Equatable, Sendable {
           && ($0.uploadCheckpoint?.nextRetryAt ?? now) > now
       }.count
     items = entries.compactMap { entry in
-      guard entry.state == .queued else { return nil }
+      guard entry.state == .queued || entry.state == .uploading else { return nil }
       let control = entry.uploadCheckpoint?.control ?? .active
       guard control != .cancelled else { return nil }
       return UploadQueueItemStatus(
         id: entry.id,
-        title: control == .active ? "Queued archive" : "Paused archive",
+        title: entry.state == .uploading ? "Uploading archive" : control == .active ? "Queued archive" : "Paused archive",
         canPause: control == .active,
-        canRetry: control == .paused || control == .failed,
+        canRetry: entry.state == .queued && (control == .paused || control == .failed),
         canCancel: true
       )
     }
