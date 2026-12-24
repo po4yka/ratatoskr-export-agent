@@ -74,7 +74,8 @@ final class UploadRateTests: XCTestCase {
     let large = try fixture.add(chunks: 3, seed: 0)
     await fixture.receiver.hold(large.token, at: 1)
     let pass = Task { await fixture.run(at: 100) }
-    await eventually("the large archive is on the wire") { await fixture.receiver.isHolding }
+    let reached = await eventually("the large archive is on the wire") { await fixture.receiver.isHolding }
+    guard reached else { return }
 
     let small = try fixture.add(chunks: 1, seed: 1)
     await fixture.run(at: 130)

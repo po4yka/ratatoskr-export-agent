@@ -8,7 +8,8 @@ final class UploadInterruptionTests: XCTestCase {
     let fixture = try UploadQueueFixture(clock: ManualUploadClock(holding: true))
     let archive = try fixture.add(chunks: 3, seed: 0)
     let pass = Task { await fixture.run(at: 100) }
-    await eventually("the upload waits for the rate") { fixture.clock.waits == 1 }
+    let reached = await eventually("the upload waits for the rate") { fixture.clock.waits == 1 }
+    guard reached else { return }
 
     try await fixture.queue.pause(entryID: archive.id)
     let paused = try fixture.entry(archive.id)
@@ -31,7 +32,8 @@ final class UploadInterruptionTests: XCTestCase {
     let archive = try fixture.add(chunks: 2, seed: 0)
     await fixture.receiver.hold(archive.token, at: 1)
     let pass = Task { await fixture.run(at: 100) }
-    await eventually("the request is on the wire") { await fixture.receiver.isHolding }
+    let reached = await eventually("the request is on the wire") { await fixture.receiver.isHolding }
+    guard reached else { return }
 
     try await fixture.queue.cancel(entryID: archive.id)
     XCTAssertEqual(try fixture.entry(archive.id).state, .queued)
@@ -45,7 +47,8 @@ final class UploadInterruptionTests: XCTestCase {
       let archive = try fixture.add(chunks: 3, seed: 0)
       await fixture.receiver.hold(archive.token, at: 1)
       let pass = Task { await fixture.run(at: 100) }
-      await eventually("the request is on the wire") { await fixture.receiver.isHolding }
+      let reached = await eventually("the request is on the wire") { await fixture.receiver.isHolding }
+      guard reached else { return }
 
       await fixture.queue.interrupt(reason)
       let stopped = try fixture.entry(archive.id)
@@ -89,9 +92,10 @@ final class UploadInterruptionTests: XCTestCase {
       await runtime.start()
       started.set()
     }
-    await eventually("the request is on the wire") { await fixture.receiver.isHolding }
-    await eventually("the reconciliation returns") { started.isSet }
-    guard started.isSet else { return }
+    let reached = await eventually("the request is on the wire") { await fixture.receiver.isHolding }
+    guard reached else { return }
+    let returned = await eventually("the reconciliation returns") { started.isSet }
+    guard returned else { return }
 
     await runtime.stop()
     XCTAssertEqual(try fixture.entry(archive.id).state, .queued)

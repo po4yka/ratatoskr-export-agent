@@ -137,13 +137,15 @@ func hexDigest(of bytes: Data) -> String {
   SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
 }
 
-/// Waits for another task to reach a state, and fails after five seconds instead of hanging.
+/// Waits for another task to reach a state. After five seconds it fails and returns false, so that the test can end.
+@discardableResult
 func eventually(
   _ what: String, file: StaticString = #filePath, line: UInt = #line, _ condition: () async throws -> Bool
-) async rethrows {
+) async rethrows -> Bool {
   for _ in 0 ..< 500 {
-    if try await condition() { return }
+    if try await condition() { return true }
     try? await Task.sleep(for: .milliseconds(10))
   }
   XCTFail("never happened: \(what)", file: file, line: line)
+  return false
 }
