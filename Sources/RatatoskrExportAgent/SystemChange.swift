@@ -7,7 +7,8 @@ enum SystemChange: Sendable {
   case offline
   case online
 
+  /// `requiresConnection` is not offline: the next request can bring such a path up, for example a VPN on demand.
   init(_ status: NWPath.Status) {
-    self = status == .satisfied ? .online : .offline
+    self = status == .unsatisfied ? .offline : .online
   }
 }

@@ -26,9 +26,9 @@ public struct LocalJournalDiagnostics: Equatable, Sendable {
   public let health: JournalHealthDiagnostics
   public let queueStatus: UploadQueueStatus?
 
-  public init(open journal: LocalArchiveJournal) {
-    health = .healthy(entryCount: journal.entries.count)
-    queueStatus = UploadQueueStatus(entries: journal.entries)
+  public init(entries: [JournalEntry]) {
+    health = .healthy(entryCount: entries.count)
+    queueStatus = UploadQueueStatus(entries: entries)
   }
 
   public init(openFailure: Error) {

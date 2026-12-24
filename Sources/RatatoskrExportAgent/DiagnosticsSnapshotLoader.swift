@@ -14,9 +14,10 @@ enum DiagnosticsSnapshotLoader {
     loadContext(notificationAuthorization: notificationAuthorization).snapshot
   }
 
+  /// Reads the journal that the agent has open, or the file when the agent could not start. Never writes it.
   static func loadContext(
     notificationAuthorization: ImportNotificationAuthorization,
-    journal _: LocalArchiveJournal? = nil,
+    journal: LocalArchiveJournal? = nil,
     applicationSupportDirectory suppliedDirectory: URL? = nil
   ) -> DiagnosticsSnapshotContext {
     let directory = suppliedDirectory ?? applicationSupportDirectory()
@@ -28,6 +29,7 @@ enum DiagnosticsSnapshotLoader {
     )
     let folderAccess = registry?.folders.map { registry?.accessState(for: $0.id) ?? .denied } ?? []
     let journalContext = journalDiagnostics(
+      of: journal,
       at: directory.appending(path: "ExportAgent/archive-journal.jsonl")
     )
     let snapshot = OperationalDiagnosticsAssembler.assemble(
@@ -43,11 +45,12 @@ enum DiagnosticsSnapshotLoader {
   }
 
   private static func journalDiagnostics(
+    of openJournal: LocalArchiveJournal?,
     at url: URL
   ) -> (diagnostics: LocalJournalDiagnostics, entries: [JournalEntry]) {
     do {
-      let journal = try LocalArchiveJournal.open(at: url)
-      return (LocalJournalDiagnostics(open: journal), journal.entries)
+      let entries = try openJournal?.entries ?? LocalArchiveJournal.readEntries(at: url)
+      return (LocalJournalDiagnostics(entries: entries), entries)
     } catch {
       return (LocalJournalDiagnostics(openFailure: error), [])
     }
