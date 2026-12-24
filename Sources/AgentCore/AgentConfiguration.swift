@@ -37,6 +37,7 @@ public struct AgentConfiguration: Equatable, Sendable {
   public static let defaultMaxArchiveStoreBytes = 20 * 1024 * 1024 * 1024
   public static let defaultUploadChunkBytes = 1_048_576
   public static let defaultMaxSessionReopens = 3
+  public static let maximumSessionReopens = 10
   public static let defaultMaxUploadBytesPerSecond = 8 * 1_048_576
   public static let minimumUploadChunkBytes = 65536
   public static let maximumUploadChunkBytes = 16 * 1_048_576

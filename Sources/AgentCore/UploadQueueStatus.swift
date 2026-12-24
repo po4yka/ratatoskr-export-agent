@@ -19,9 +19,12 @@ public struct UploadQueueStatus: Equatable, Sendable {
   public let pausedCount: Int
   public let retryingCount: Int
   public let failedCount: Int
+  /// Uploads whose last state is not in the journal because the write failed.
+  public let unsavedCount: Int
   public let items: [UploadQueueItemStatus]
 
   public init(entries: [JournalEntry], now: Date = Date()) {
+    unsavedCount = 0
     let activeEntries = entries.filter { $0.state == .uploading }
     activeCount = activeEntries.count
     activeCompletedBytes = activeEntries.reduce(0) { partial, entry in

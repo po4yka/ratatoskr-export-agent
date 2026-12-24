@@ -33,7 +33,8 @@ public actor UploadQueue {
     journal: LocalArchiveJournal,
     transport: any BlobReceiptTransport,
     configuration: AgentConfiguration,
-    retryPolicy: UploadRetryPolicy = UploadRetryPolicy()
+    retryPolicy: UploadRetryPolicy = UploadRetryPolicy(),
+    clock _: UploadClock = .continuous
   ) {
     self.journal = journal
     blobTransport = transport
@@ -54,7 +55,8 @@ public actor UploadQueue {
     journal: LocalArchiveJournal,
     operationTransport: any PlatformArchiveOperationTransport,
     configuration: AgentConfiguration,
-    retryPolicy: UploadRetryPolicy = UploadRetryPolicy()
+    retryPolicy: UploadRetryPolicy = UploadRetryPolicy(),
+    clock _: UploadClock = .continuous
   ) {
     self.journal = journal
     blobTransport = nil
