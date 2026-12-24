@@ -81,7 +81,7 @@ final class ResumedUploadBytesTests: XCTestCase {
     acknowledged: Set<Int>, sends expected: [Int], file: StaticString = #filePath, line: UInt = #line
   ) async throws {
     let bytes = patternedBytes(count: 3 * Self.chunkSize + 100)
-    let archive = try write(bytes)
+    let archive = try temporaryArchive(holding: bytes)
     let receiver = AssemblingReceiver(holding: acknowledged, of: bytes, chunkSize: Self.chunkSize)
     var failure: (any Error)?
     do {
@@ -112,7 +112,7 @@ private func oneChunkPerPass() -> AgentConfiguration {
 private func makeQueue(
   bytes: Data, receiver: AssemblingReceiver, configuration: AgentConfiguration
 ) throws -> (UploadQueue, URL) {
-  let archive = try write(bytes)
+  let archive = try temporaryArchive(holding: bytes)
   let journal = try LocalArchiveJournal.open(
     at: FileManager.default.temporaryDirectory.appending(path: "resumed-\(UUID().uuidString).journal")
   )
@@ -129,7 +129,7 @@ private func patternedBytes(count: Int) -> Data {
   Data((0 ..< count).map { UInt8($0 % 251) })
 }
 
-private func write(_ bytes: Data) throws -> URL {
+private func temporaryArchive(holding bytes: Data) throws -> URL {
   let url = FileManager.default.temporaryDirectory.appending(path: "resumed-\(UUID().uuidString).zip")
   try bytes.write(to: url)
   return url
