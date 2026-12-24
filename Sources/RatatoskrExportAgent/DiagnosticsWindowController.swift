@@ -31,13 +31,15 @@ final class DiagnosticsWindowController: NSWindowController {
     fatalError("DiagnosticsWindowController is not created from coders")
   }
 
-  static func makeDefault() -> DiagnosticsWindowController {
+  /// `journal` is the one that the agent has open, or nil when the agent could not start.
+  static func makeDefault(journal: LocalArchiveJournal?) -> DiagnosticsWindowController {
     let controller = DiagnosticsWindowController(
       context: DiagnosticsSnapshotLoader.loadContext(
-        notificationAuthorization: .deniedOrUnavailable
+        notificationAuthorization: .deniedOrUnavailable,
+        journal: journal
       )
     )
-    controller.refreshNotificationAuthorization()
+    controller.refreshNotificationAuthorization(journal: journal)
     return controller
   }
 
@@ -47,12 +49,13 @@ final class DiagnosticsWindowController: NSWindowController {
     window?.makeKeyAndOrderFront(nil)
   }
 
-  private func refreshNotificationAuthorization() {
+  private func refreshNotificationAuthorization(journal: LocalArchiveJournal?) {
     refreshTask = Task { [weak self] in
       let authorization = await UserAgentNotificationService().authorization()
       guard !Task.isCancelled else { return }
       let context = DiagnosticsSnapshotLoader.loadContext(
-        notificationAuthorization: authorization
+        notificationAuthorization: authorization,
+        journal: journal
       )
       self?.context = context
       self?.viewModel.replace(with: context.snapshot)

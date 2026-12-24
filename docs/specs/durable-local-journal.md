@@ -30,9 +30,9 @@ The upload queue, the menu and the diagnostics read it.
   or schedule an upload from it.
 - A record without the per-entry route is refused in the same way. The managed archives stay
   unchanged.
-- Known defect: Diagnostics opens the same file a second time and runs this recovery too. During an upload it
-  writes the entry back to `queued`, the next record of the running upload is then an impossible transition,
-  and the next launch ends in a safe stop.
+- Only the running agent opens the journal, because opening writes the recovery. Diagnostics reads the
+  open journal. When the agent could not start, Diagnostics replays the file in memory, shows an
+  interrupted upload as `queued` and writes nothing.
 
 ## Compaction
 

@@ -90,6 +90,8 @@ Examples of a permanent answer are `403` `chatgpt.account.unmapped` on `finalize
 
 - The agent stops every running upload when the Mac goes to sleep, when the network is lost, and when the
   user quits. It cancels the request on the wire or the wait for the rate at once.
+- The network is lost when macOS reports the path as unsatisfied. A path that a new connection can bring
+  up, for example a VPN on demand, is not lost, and the agent keeps trying on it.
 - The entry goes back to `queued` with its checkpoint. This is not a failed attempt and has no delay.
 - No upload starts until every reason has ended. After wake or the return of the network, the uploads go on
   from their checkpoints.

@@ -29,7 +29,7 @@ final class AgentMenuCoordinator: NSObject {
   @objc
   func diagnosticsSelected() {
     if diagnosticsWindowController == nil {
-      diagnosticsWindowController = DiagnosticsWindowController.makeDefault()
+      diagnosticsWindowController = DiagnosticsWindowController.makeDefault(journal: graph?.journal)
     }
     diagnosticsWindowController?.showDiagnostics()
   }

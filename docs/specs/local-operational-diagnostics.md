@@ -18,7 +18,7 @@ Report…". Each row reports its own state and never invents success.
 | Updates | manual download, with the current version or "current version unavailable" |
 
 - After a safe stop on corruption, the journal requires attention.
-- Opening the window during an upload can damage the journal, see the known defect in
+- The window reads the journal and never writes it, also during an upload, see
   [durable-local-journal.md](durable-local-journal.md#recovery).
 - The queue counts exist only when the journal is healthy. They are never derived from data that the
   agent does not trust.
