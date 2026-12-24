@@ -2,14 +2,6 @@ import AgentCore
 import AppKit
 import Network
 
-/// A change of the Mac that stops the uploads or lets them go on.
-private enum SystemChange: Sendable {
-  case willSleep
-  case didWake
-  case offline
-  case online
-}
-
 @MainActor
 final class ProductApplicationCoordinator: NSObject, NSApplicationDelegate {
   private var graph: ProductRuntimeGraph?
@@ -72,7 +64,7 @@ final class ProductApplicationCoordinator: NSObject, NSApplicationDelegate {
         ) { _ in continuation.yield(change) })
     }
     networkMonitor.pathUpdateHandler = { path in
-      continuation.yield(path.status == .satisfied ? .online : .offline)
+      continuation.yield(SystemChange(path.status))
     }
     networkMonitor.start(queue: DispatchQueue(label: "ratatoskr.export-agent.network"))
   }

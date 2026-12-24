@@ -16,6 +16,7 @@ enum DiagnosticsSnapshotLoader {
 
   static func loadContext(
     notificationAuthorization: ImportNotificationAuthorization,
+    journal _: LocalArchiveJournal? = nil,
     applicationSupportDirectory suppliedDirectory: URL? = nil
   ) -> DiagnosticsSnapshotContext {
     let directory = suppliedDirectory ?? applicationSupportDirectory()
