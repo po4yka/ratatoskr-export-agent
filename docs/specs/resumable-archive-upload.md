@@ -23,13 +23,20 @@ acknowledged. It reads one chunk at a time from the preserved copy, never the wh
 - After an interruption or a relaunch, the agent asks for the status of the stored token and sends only the
   indices that are missing there. The progress counts the acknowledged indices.
 - An index that is outside the archive is a permanent failure.
-- Known defect: the reader does not skip the bytes of the acknowledged chunks. After a resume, a chunk gets
-  the bytes from the start of the file. The final digest check is what stops such an upload.
+- The agent reads each chunk at its own offset, the index times the chunk size of the session. So a chunk has
+  the same bytes in the first pass and in any later one, whatever the receiver already has.
+- A file that became shorter gives a chunk without its full length. That is a permanent failure, and the
+  agent neither sends the chunk nor calls `finalize`. When the receiver already has every chunk, the agent
+  does not read the file again.
+- The agent does not hash the file again before a resume. A file that changed at the same length is sent as
+  it is, and the final check of the digest refuses it.
 
 ## Completion
 
 - The upload is complete only when the receiver answers `stored` with the byte count and the SHA-256 of the
   local fingerprint.
+- `finalize` carries only the session token. The digest is the one that `open` declared, from the journal
+  entry, and a resume neither computes nor sends another one.
 - A mismatch, a conflict, or a validation or policy refusal is a permanent failure. The archive and its
   journal entry stay, and the upload is never shown as successful.
 - The idempotency key derives from the digest. When the answer to `finalize` is lost, the next run finds
@@ -42,4 +49,5 @@ The tests check the encodings against committed fixtures and local harnesses and
 do not prove a live integration, which is still pending.
 
 Tests: `Tests/AgentCoreTests/BlobTransferFixtureTests.swift`,
-`Tests/AgentCoreTests/ResumableUploadTests.swift`.
+`Tests/AgentCoreTests/ResumableUploadTests.swift`,
+`Tests/AgentCoreTests/ResumedUploadBytesTests.swift`.

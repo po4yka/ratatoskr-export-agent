@@ -90,11 +90,14 @@ public struct ResumableArchiveUploader: Sendable {
     var acknowledged = originalAcknowledged
     var completed = 0
     for index in 0 ..< count {
-      let expected = min(session.chunkSizeBytes, fingerprint.byteSize - index * session.chunkSizeBytes)
+      let offset = index * session.chunkSizeBytes
+      let expected = min(session.chunkSizeBytes, fingerprint.byteSize - offset)
       if acknowledged.contains(index) {
         completed += expected; continue
       }
       guard await admitChunk(expected) else { throw BlobReceiptTransportError.capacityUnavailable }
+      // The chunks before this one may be acknowledged and never read, so the handle is not in place by itself.
+      try handle.seek(toOffset: UInt64(offset))
       let bytes = try handle.read(upToCount: expected) ?? Data()
       guard bytes.count == expected else { throw BlobReceiptTransportError.permanent }
       try await transport.send(token: session.token, index: index, bytes: bytes)
