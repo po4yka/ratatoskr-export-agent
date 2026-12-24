@@ -19,18 +19,17 @@ final class ResumedUploadBytesTests: XCTestCase {
     try await assertResumeDeliversTheFile(acknowledged: [0, 1, 2], sends: [3])
   }
 
-  func testTheDefaultBudgetInterruptsAnUploadAndTheSecondPassDeliversTheFile() async throws {
-    let configuration = AgentConfiguration.defaultValue
-    let bytes = patternedBytes(count: configuration.maxUploadBytesPerSecond + configuration.uploadChunkBytes + 123)
-    let receiver = AssemblingReceiver()
-    let (queue, _) = try makeQueue(bytes: bytes, receiver: receiver, configuration: configuration)
+  func testALostConnectionInterruptsAnUploadAndTheSecondPassDeliversTheFile() async throws {
+    let bytes = patternedBytes(count: 4 * Self.chunkSize + 123)
+    let receiver = AssemblingReceiver(failingOnceAt: 2)
+    let (queue, _) = try makeQueue(bytes: bytes, receiver: receiver, configuration: smallChunks())
 
     _ = await queue.runEligible(now: Date(timeIntervalSince1970: 100))
     let interrupted = await queue.entries().first
     XCTAssertEqual(interrupted?.state, .queued)
-    XCTAssertEqual(interrupted?.uploadCheckpoint?.acknowledgedIndices, Set(0 ..< 8))
+    XCTAssertEqual(interrupted?.uploadCheckpoint?.acknowledgedIndices, [0, 1])
 
-    _ = await queue.runEligible(now: Date(timeIntervalSince1970: 101))
+    _ = await queue.runEligible(now: Date(timeIntervalSince1970: 200))
     let assembled = await receiver.assembled
     let declarations = await receiver.declarations
     let finished = await queue.entries().first
@@ -41,12 +40,12 @@ final class ResumedUploadBytesTests: XCTestCase {
 
   func testAFileThatShrankBetweenTwoPassesStopsBeforeAnotherChunkIsSent() async throws {
     let bytes = patternedBytes(count: 150_000)
-    let receiver = AssemblingReceiver()
-    let (queue, archive) = try makeQueue(bytes: bytes, receiver: receiver, configuration: oneChunkPerPass())
+    let receiver = AssemblingReceiver(failingOnceAt: 1)
+    let (queue, archive) = try makeQueue(bytes: bytes, receiver: receiver, configuration: smallChunks())
 
     _ = await queue.runEligible(now: Date(timeIntervalSince1970: 100))
     try bytes.prefix(70000).write(to: archive)
-    _ = await queue.runEligible(now: Date(timeIntervalSince1970: 101))
+    _ = await queue.runEligible(now: Date(timeIntervalSince1970: 200))
 
     let sent = await receiver.sentIndices
     let finalizations = await receiver.finalizations
@@ -59,14 +58,12 @@ final class ResumedUploadBytesTests: XCTestCase {
 
   func testAFileThatChangedBetweenTwoPassesIsNeverReportedAsUploaded() async throws {
     let bytes = patternedBytes(count: 150_000)
-    let receiver = AssemblingReceiver()
-    let (queue, archive) = try makeQueue(bytes: bytes, receiver: receiver, configuration: oneChunkPerPass())
+    let receiver = AssemblingReceiver(failingOnceAt: 1)
+    let (queue, archive) = try makeQueue(bytes: bytes, receiver: receiver, configuration: smallChunks())
 
     _ = await queue.runEligible(now: Date(timeIntervalSince1970: 100))
     try Data(repeating: 9, count: bytes.count).write(to: archive)
-    for pass in [101.0, 102] {
-      _ = await queue.runEligible(now: Date(timeIntervalSince1970: pass))
-    }
+    _ = await queue.runEligible(now: Date(timeIntervalSince1970: 200))
 
     let declarations = await receiver.declarations
     let finalizations = await receiver.finalizations
@@ -102,10 +99,9 @@ final class ResumedUploadBytesTests: XCTestCase {
   }
 }
 
-private func oneChunkPerPass() -> AgentConfiguration {
+private func smallChunks() -> AgentConfiguration {
   var configuration = AgentConfiguration.defaultValue
   configuration.uploadChunkBytes = 65536
-  configuration.maxUploadBytesPerSecond = 65536
   return configuration
 }
 
@@ -148,7 +144,9 @@ private actor AssemblingReceiver: BlobReceiptTransport {
   private(set) var declarations: [BlobUploadDeclaration] = []
   private(set) var finalizations = 0
 
-  init() {}
+  private var failingIndex: Int?
+
+  init(failingOnceAt index: Int) { failingIndex = index }
 
   init(holding indices: Set<Int>, of bytes: Data, chunkSize: Int) {
     for index in indices {
@@ -170,6 +168,10 @@ private actor AssemblingReceiver: BlobReceiptTransport {
   }
 
   func send(token _: String, index: Int, bytes: Data) async throws {
+    if index == failingIndex {
+      failingIndex = nil
+      throw BlobReceiptTransportError.unavailable
+    }
     sentIndices.append(index)
     chunks[index] = bytes
   }

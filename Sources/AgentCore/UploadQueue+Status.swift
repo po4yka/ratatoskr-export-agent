@@ -1,8 +1,12 @@
 import Foundation
 
 extension UploadQueue {
+  func currentStatus(now: Date = Date()) -> UploadQueueStatus {
+    UploadQueueStatus(entries: journal.entries, now: now, unsaved: Set(unsaved.keys))
+  }
+
   func publishStatus() {
-    publish(UploadQueueStatus(entries: journal.entries))
+    publish(currentStatus())
   }
 
   func publish(_ status: UploadQueueStatus) {

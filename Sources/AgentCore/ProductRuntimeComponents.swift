@@ -13,9 +13,10 @@ public struct UploadRuntimeComponent: OperationalRuntimeComponent {
   private let queue: UploadQueue
 
   public init(queue: UploadQueue) { self.queue = queue }
-  public func start() async {}
-  public func reconcile() async { _ = await queue.runEligible() }
-  public func stop() async {}
+  public func start() async { await queue.resume(.shutdown) }
+  /// Only starts the pass: a large archive can take hours, and the runtime must go on scanning and polling.
+  public func reconcile() async { await queue.startPass() }
+  public func stop() async { await queue.interrupt(.shutdown) }
 }
 
 public struct ReminderRuntimeComponent: OperationalRuntimeComponent {

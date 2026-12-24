@@ -29,7 +29,7 @@ public struct ResumableArchiveUploader: Sendable {
     transport: any BlobReceiptTransport,
     didOpenSession: @Sendable (BlobUploadSession) async throws -> Void = { _ in },
     didAcknowledge: @Sendable (BlobUploadSession, Set<Int>) async throws -> Void = { _, _ in },
-    admitChunk: @Sendable (Int) async -> Bool = { _ in true },
+    admitChunk: @Sendable (Int) async throws -> Void = { _ in },
     didProgress: @Sendable (UploadProgress) -> Void = { _ in }
   ) async throws -> BlobStoredReceipt {
     let session = try await openOrResume(
@@ -82,7 +82,7 @@ public struct ResumableArchiveUploader: Sendable {
     from archiveURL: URL, fingerprint: ArchiveFingerprint, session: BlobUploadSession,
     acknowledged originalAcknowledged: Set<Int>, transport: any BlobReceiptTransport,
     didAcknowledge: @Sendable (BlobUploadSession, Set<Int>) async throws -> Void,
-    admitChunk: @Sendable (Int) async -> Bool, didProgress: @Sendable (UploadProgress) -> Void
+    admitChunk: @Sendable (Int) async throws -> Void, didProgress: @Sendable (UploadProgress) -> Void
   ) async throws {
     let handle = try FileHandle(forReadingFrom: archiveURL)
     defer { try? handle.close() }
@@ -95,7 +95,7 @@ public struct ResumableArchiveUploader: Sendable {
       if acknowledged.contains(index) {
         completed += expected; continue
       }
-      guard await admitChunk(expected) else { throw BlobReceiptTransportError.capacityUnavailable }
+      try await admitChunk(expected)
       // The chunks before this one may be acknowledged and never read, so the handle is not in place by itself.
       try handle.seek(toOffset: UInt64(offset))
       let bytes = try handle.read(upToCount: expected) ?? Data()

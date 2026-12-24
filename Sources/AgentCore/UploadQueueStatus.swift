@@ -19,10 +19,13 @@ public struct UploadQueueStatus: Equatable, Sendable {
   public let pausedCount: Int
   public let retryingCount: Int
   public let failedCount: Int
+  /// Uploads whose last state is not in the journal because the write failed.
+  public let unsavedCount: Int
   public let items: [UploadQueueItemStatus]
 
-  public init(entries: [JournalEntry], now: Date = Date()) {
-    let activeEntries = entries.filter { $0.state == .uploading }
+  public init(entries: [JournalEntry], now: Date = Date(), unsaved: Set<UUID> = []) {
+    unsavedCount = unsaved.count
+    let activeEntries = entries.filter { $0.state == .uploading && !unsaved.contains($0.id) }
     activeCount = activeEntries.count
     activeCompletedBytes = activeEntries.reduce(0) { partial, entry in
       partial + Self.acknowledgedBytes(for: entry)
@@ -40,20 +43,23 @@ public struct UploadQueueStatus: Equatable, Sendable {
           && ($0.uploadCheckpoint?.nextRetryAt ?? now) > now
       }.count
     items = entries.compactMap { entry in
-      guard entry.state == .queued else { return nil }
+      guard entry.state == .queued || (entry.state == .uploading && !unsaved.contains(entry.id)) else { return nil }
       let control = entry.uploadCheckpoint?.control ?? .active
       guard control != .cancelled else { return nil }
       return UploadQueueItemStatus(
         id: entry.id,
-        title: control == .active ? "Queued archive" : "Paused archive",
+        title: entry.state == .uploading ? "Uploading archive" : control == .active ? "Queued archive" : "Paused archive",
         canPause: control == .active,
-        canRetry: control == .paused || control == .failed,
+        canRetry: entry.state == .queued && (control == .paused || control == .failed),
         canCancel: true
       )
     }
   }
 
   public var menuTitle: String {
+    if unsavedCount > 0 {
+      return "Upload state could not be saved"
+    }
     if activeCount > 0 {
       let percent = activeTotalBytes == 0 ? 0 : activeCompletedBytes * 100 / activeTotalBytes
       return "Uploading \(activeCount) archive\(activeCount == 1 ? "" : "s") (\(percent)%)"

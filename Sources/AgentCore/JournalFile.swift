@@ -46,22 +46,6 @@ private struct JournalEnvelope: Codable {
 }
 
 enum JournalFile {
-  static func append(_ record: JournalRecord, to url: URL) throws {
-    let line = try encodedLine(for: record)
-    if !FileManager.default.fileExists(atPath: url.path) {
-      FileManager.default.createFile(
-        atPath: url.path,
-        contents: nil,
-        attributes: [.posixPermissions: 0o600]
-      )
-    }
-    let handle = try FileHandle(forWritingTo: url)
-    defer { try? handle.close() }
-    try handle.seekToEnd()
-    try handle.write(contentsOf: line)
-    try handle.synchronize()
-  }
-
   static func readProjection(at url: URL) throws -> [UUID: JournalEntry] {
     guard FileManager.default.fileExists(atPath: url.path) else { return [:] }
     let data = try Data(contentsOf: url)

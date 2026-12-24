@@ -2,6 +2,14 @@ import AgentCore
 import AppKit
 import Network
 
+/// A change of the Mac that stops the uploads or lets them go on.
+private enum SystemChange: Sendable {
+  case willSleep
+  case didWake
+  case offline
+  case online
+}
+
 @MainActor
 final class ProductApplicationCoordinator: NSObject, NSApplicationDelegate {
   private var graph: ProductRuntimeGraph?
@@ -9,6 +17,7 @@ final class ProductApplicationCoordinator: NSObject, NSApplicationDelegate {
   private var timer: Timer?
   private var observers: [NSObjectProtocol] = []
   private let networkMonitor = NWPathMonitor()
+  private var changeTask: Task<Void, Never>?
 
   func applicationDidFinishLaunching(_: Notification) {
     Task {
@@ -34,6 +43,8 @@ final class ProductApplicationCoordinator: NSObject, NSApplicationDelegate {
   func applicationShouldTerminate(_: NSApplication) -> NSApplication.TerminateReply {
     guard let runtime = graph?.runtime else { return .terminateNow }
     Task {
+      // Before the runtime, which first waits for the reconciliation in progress.
+      await graph?.queue.interrupt(.shutdown)
       await runtime.stop()
       NSApplication.shared.reply(toApplicationShouldTerminate: true)
     }
@@ -44,17 +55,37 @@ final class ProductApplicationCoordinator: NSObject, NSApplicationDelegate {
     timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
       Task { await self?.reconcileAndRefresh() }
     }
-    for name in [NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification] {
+    // One consumer handles the changes in their order: an old "offline" after a new "online" would hold every upload.
+    let (changes, continuation) = AsyncStream.makeStream(of: SystemChange.self)
+    changeTask = Task { [weak self] in
+      for await change in changes { await self?.handle(change) }
+    }
+    let sleepChanges: [(Notification.Name, SystemChange)] = [
+      (NSWorkspace.willSleepNotification, .willSleep),
+      (NSWorkspace.didWakeNotification, .didWake),
+      (NSWorkspace.screensDidWakeNotification, .didWake),
+    ]
+    for (name, change) in sleepChanges {
       observers.append(
         NSWorkspace.shared.notificationCenter.addObserver(
           forName: name, object: nil, queue: .main
-        ) { [weak self] _ in Task { await self?.reconcileAndRefresh() } })
+        ) { _ in continuation.yield(change) })
     }
-    networkMonitor.pathUpdateHandler = { [weak self] path in
-      guard path.status == .satisfied else { return }
-      Task { await self?.reconcileAndRefresh() }
+    networkMonitor.pathUpdateHandler = { path in
+      continuation.yield(path.status == .satisfied ? .online : .offline)
     }
     networkMonitor.start(queue: DispatchQueue(label: "ratatoskr.export-agent.network"))
+  }
+
+  private func handle(_ change: SystemChange) async {
+    guard let queue = graph?.queue else { return }
+    switch change {
+    case .willSleep: return await queue.interrupt(.sleep)
+    case .offline: return await queue.interrupt(.networkLoss)
+    case .didWake: await queue.resume(.sleep)
+    case .online: await queue.resume(.networkLoss)
+    }
+    Task { await reconcileAndRefresh() }
   }
 
   private func reconcileAndRefresh() async {

@@ -15,23 +15,19 @@ final class OfflineUploadQueueTests: XCTestCase {
     XCTAssertEqual(UploadRetryPolicy(initialDelay: 1, maximumDelay: 1, maximumAttempts: 3).maximumAttempts, 3)
   }
 
-  func testGlobalConcurrencyAndBandwidthCapsAreEnforced() async {
-    let limiter = UploadAdmissionLimiter(maximumActive: 2, bytesPerTick: 100)
-    let firstReservation = await limiter.reserve(bytes: 60)
-    let rejectedReservation = await limiter.reserve(bytes: 60)
-    let activeAfterFirst = await limiter.activeUploads
-    XCTAssertTrue(firstReservation)
-    XCTAssertFalse(rejectedReservation)
-    XCTAssertEqual(activeAfterFirst, 1)
-    await limiter.release()
-    await limiter.beginTick()
-    let secondReservation = await limiter.reserve(bytes: 50)
-    let thirdReservation = await limiter.reserve(bytes: 50)
-    let activeAfterSecond = await limiter.activeUploads
-    let capRejected = await limiter.reserve(bytes: 1)
-    XCTAssertTrue(secondReservation)
-    XCTAssertTrue(thirdReservation)
-    XCTAssertEqual(activeAfterSecond, 2)
-    XCTAssertFalse(capRejected)
+  func testACancelledWaitGivesItsShareOfTheRateBack() async throws {
+    let clock = ManualUploadClock(holding: true)
+    let limiter = UploadAdmissionLimiter(maximumActive: 2, bytesPerSecond: 100, clock: clock.clock)
+    try await limiter.admit(bytes: 50)
+    XCTAssertEqual(clock.now, .zero)
+
+    let cancelled = Task { try await limiter.admit(bytes: 1000) }
+    await eventually("the large share waits") { clock.waits == 1 }
+    cancelled.cancel()
+    _ = await cancelled.result
+
+    clock.release()
+    try await limiter.admit(bytes: 50)
+    XCTAssertEqual(clock.now, .milliseconds(500))
   }
 }

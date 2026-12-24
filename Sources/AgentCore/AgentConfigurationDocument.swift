@@ -8,6 +8,7 @@ struct RawDocument: Decodable {
   var uploadChunkBytes: Int
   var maxUploadBytesPerSecond: Int
   var maxArchiveStoreBytes: Int?
+  var maxSessionReopens: Int?
 
   private enum CodingKeys: String, CodingKey, CaseIterable {
     case schemaVersion
@@ -17,6 +18,7 @@ struct RawDocument: Decodable {
     case uploadChunkBytes
     case maxUploadBytesPerSecond
     case maxArchiveStoreBytes
+    case maxSessionReopens
   }
 
   init(from decoder: Decoder) throws {
@@ -32,6 +34,7 @@ struct RawDocument: Decodable {
     uploadChunkBytes = try container.decode(Int.self, forKey: .uploadChunkBytes)
     maxUploadBytesPerSecond = try container.decode(Int.self, forKey: .maxUploadBytesPerSecond)
     maxArchiveStoreBytes = try container.decodeIfPresent(Int.self, forKey: .maxArchiveStoreBytes)
+    maxSessionReopens = try container.decodeIfPresent(Int.self, forKey: .maxSessionReopens)
     try validateBudgets()
     if let endpoint = backendBaseURL, !Self.isPermittedBackendEndpoint(endpoint) {
       throw DocumentRejection.insecureBackendEndpoint(endpoint.absoluteString)
@@ -70,6 +73,12 @@ struct RawDocument: Decodable {
     try Self.requirePositive(
       maxArchiveStoreBytes ?? AgentConfiguration.defaultMaxArchiveStoreBytes,
       name: "maxArchiveStoreBytes"
+    )
+    try Self.requireRange(
+      maxSessionReopens ?? AgentConfiguration.defaultMaxSessionReopens,
+      name: "maxSessionReopens",
+      minimum: 0,
+      maximum: AgentConfiguration.maximumSessionReopens
     )
   }
 

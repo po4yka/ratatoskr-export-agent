@@ -20,7 +20,7 @@ public struct AgentConfiguration: Equatable, Sendable {
   /// Fixed receipt-protocol chunk size used for streamed archive bodies.
   public var uploadChunkBytes: Int
 
-  /// Aggregate queue admission budget, in bytes per scheduler tick.
+  /// The rate that all uploads together keep, in bytes per second of real time.
   public var maxUploadBytesPerSecond: Int
 
   /// Maximum total bytes the immutable local archive store may hold.
@@ -37,6 +37,7 @@ public struct AgentConfiguration: Equatable, Sendable {
   public static let defaultMaxArchiveStoreBytes = 20 * 1024 * 1024 * 1024
   public static let defaultUploadChunkBytes = 1_048_576
   public static let defaultMaxSessionReopens = 3
+  public static let maximumSessionReopens = 10
   public static let defaultMaxUploadBytesPerSecond = 8 * 1_048_576
   public static let minimumUploadChunkBytes = 65536
   public static let maximumUploadChunkBytes = 16 * 1_048_576
@@ -94,7 +95,8 @@ public struct AgentConfiguration: Equatable, Sendable {
       uploadChunkBytes: document.uploadChunkBytes,
       maxUploadBytesPerSecond: document.maxUploadBytesPerSecond,
       maxArchiveStoreBytes: document.maxArchiveStoreBytes
-        ?? Self.defaultMaxArchiveStoreBytes
+        ?? Self.defaultMaxArchiveStoreBytes,
+      maxSessionReopens: document.maxSessionReopens ?? Self.defaultMaxSessionReopens
     )
   }
 }

@@ -14,8 +14,7 @@ these rules.
 | `uploadChunkBytes` | required, 65,536 to 16 MiB | 1 MiB |
 | `maxUploadBytesPerSecond` | required, 1 byte to 128 MiB, and not below `uploadChunkBytes` | 8 MiB |
 | `maxArchiveStoreBytes` | optional, above 0 | 20 GiB, also when the file omits the field |
-
-`maxSessionReopens` (3) is not a field of the file.
+| `maxSessionReopens` | optional, 0 to 10; each reopen sends the archive again | 3, also when the file omits the field |
 
 ## Loading
 

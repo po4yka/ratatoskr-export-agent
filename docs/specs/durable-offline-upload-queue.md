@@ -13,13 +13,23 @@ status menu. The transfer itself is in
   jitter.
 - No request starts before the stored retry time.
 - `UploadRetryPolicy.maximumAttempts` (default 24) bounds the consecutive retryable failures of one
-  entry. The next one, the 25th, fails the entry with the reason `retries_exhausted`. A capacity
-  deferral does not count, and an acknowledged chunk resets the count.
+  entry. The next one, the 25th, fails the entry with the reason `retries_exhausted`. A stop
+  by the agent itself (see [Limits](#limits)) does not count, and an acknowledged chunk resets the count.
 - A permanent failure (validation, policy, digest or authentication) stops automatic retry: the control
   state becomes `failed` and there is no next retry time. The preserved archive stays, the entry counts
   as needing attention ("1 upload need attention"), and no request follows until the user retries it.
 - An upload that starts while the agent has no usable credential fails in the same way. After a new pairing,
   the user must retry it.
+
+## A journal write that fails
+
+- When the journal refuses a write during an upload, for example on a full disk, the transfer stops. This is
+  a retryable failure, not a permanent one.
+- When the return to `queued` cannot be written either, the queue keeps the retry state in memory and writes
+  it again at the start of each pass. The entry goes on after the first write that succeeds, without a
+  relaunch. After a relaunch, the journal returns the entry to `queued` from its last checkpoint.
+- Until then the menu title is "Upload state could not be saved", and the entry does not count as a running
+  upload.
 
 ## How a Platform answer is classified
 
@@ -63,15 +73,34 @@ Examples of a permanent answer are `403` `chatgpt.account.unmapped` on `finalize
 ## Limits
 
 - At most `maxConcurrentUploads` uploads run at the same time.
-- `maxUploadBytesPerSecond` is the byte budget of one queue pass, shared by all uploads. A pass runs at
-  each reconciliation of the runtime, not every second.
-- An entry that gets no upload slot stays queued. When the byte budget is used up, the next chunk is
-  neither read nor sent, and the entry waits for the next pass.
+- `maxUploadBytesPerSecond` is a rate over real time, and all uploads share it. The first chunk goes at
+  once. A later chunk is read and sent only when the chunks before it are paid for at that rate. Time
+  without an upload earns no credit, so there is no burst after a pause.
+- A pass sends an archive to its end, whatever its size, and stores a checkpoint after every acknowledged
+  chunk. At the default of 8 MiB a second, an archive of 2 GiB takes at least 4 minutes and 16 seconds.
+- A large archive holds one upload slot until it ends. With the default of two slots, the other entries go
+  through the second slot meanwhile, one after the other, and share the rate with the large archive. When
+  every slot is taken, or `maxConcurrentUploads` is 1, the other entries stay `queued`, and the next one
+  starts as soon as a slot gets free.
+- A trigger during a long pass starts only entries that wait, in free slots. It never starts a second
+  upload of a running entry. One pass tries an entry at most once.
+- A retry delay counts from the failure, not from the start of the pass.
+
+## Interruptions
+
+- The agent stops every running upload when the Mac goes to sleep, when the network is lost, and when the
+  user quits. It cancels the request on the wire or the wait for the rate at once.
+- The entry goes back to `queued` with its checkpoint. This is not a failed attempt and has no delay.
+- No upload starts until every reason has ended. After wake or the return of the network, the uploads go on
+  from their checkpoints.
 
 ## User controls
 
-- Pause, cancel and Retry Now act on one queued entry and change the durable state. The entry keeps its
-  provider, its operation and its key, so a paused Claude archive does not affect a ChatGPT archive.
+- Pause and cancel act on one queued or running entry, Retry Now on one queued entry. They change the
+  durable state. A running upload stops at once and keeps its checkpoint. When the receiver already took the
+  whole archive, the control fails and the upload counts as finished.
+- The entry keeps its provider, its operation and its key, so a paused Claude archive does not affect a
+  ChatGPT archive.
 - Pause and cancel stop further requests. The preserved archive stays.
 - Retry Now makes the entry eligible at once, with a fresh attempt and reopen budget and no failure
   reason.
