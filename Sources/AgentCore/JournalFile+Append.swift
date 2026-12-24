@@ -16,8 +16,14 @@ extension JournalFile {
     }
     let handle = try FileHandle(forWritingTo: url)
     defer { try? handle.close() }
-    try handle.seekToEnd()
-    try write(line, handle)
+    let end = try handle.seekToEnd()
+    do {
+      try write(line, handle)
+    } catch {
+      // A partial record would join the next one, and the journal would stop at the next launch.
+      try? handle.truncate(atOffset: end)
+      throw error
+    }
   }
 
   static func writeDurably(_ line: Data, to handle: FileHandle) throws {

@@ -21,6 +21,16 @@ status menu. The transfer itself is in
 - An upload that starts while the agent has no usable credential fails in the same way. After a new pairing,
   the user must retry it.
 
+## A journal write that fails
+
+- When the journal refuses a write during an upload, for example on a full disk, the transfer stops. This is
+  a retryable failure, not a permanent one.
+- When the return to `queued` cannot be written either, the queue keeps the retry state in memory and writes
+  it again at the start of each pass. The entry goes on after the first write that succeeds, without a
+  relaunch. After a relaunch, the journal returns the entry to `queued` from its last checkpoint.
+- Until then the menu title is "Upload state could not be saved", and the entry does not count as a running
+  upload.
+
 ## How a Platform answer is classified
 
 | Route | Answer | Result |

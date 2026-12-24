@@ -7,7 +7,8 @@ The upload queue, the menu and the diagnostics read it.
 
 - The states are `discovered -> archived -> hashed -> queued -> uploading -> uploaded -> confirmed`. No
   state can be skipped.
-- The journal appends and synchronizes each transition before a caller can see it.
+- The journal appends and synchronizes each transition before a caller can see it. When an append fails, the
+  journal removes the bytes that it already wrote, so that the next record starts on a line of its own.
 - The idempotency key is `ratatoskr-export-agent/sha256/<digest>`. It derives only from the SHA-256
   digest and survives a restart. The journal holds one entry per digest and refuses a second one.
 - Every entry holds its route (`chatgpt` or `claude`), the bounded classification evidence and the

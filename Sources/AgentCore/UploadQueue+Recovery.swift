@@ -1,5 +1,8 @@
 import Foundation
 
+/// The journal refused a write during a transfer.
+struct UploadStateNotSaved: Error {}
+
 extension UploadQueue {
   func recordFailure(entryID: UUID, error: Error, now: Date) {
     guard let current = journal.entries.first(where: { $0.id == entryID }),
@@ -10,7 +13,34 @@ extension UploadQueue {
       next.control = control
       next.failureReason = nil
     }
-    _ = try? journal.deferRetry(entryID: entryID, upload: next)
+    do {
+      _ = try journal.deferRetry(entryID: entryID, upload: next)
+      unsaved[entryID] = nil
+    } catch {
+      unsaved[entryID] = next
+    }
+  }
+
+  /// Keeps a failed journal write apart from a failed transfer: the archive and the receiver are fine, so the entry
+  /// retries with backoff and does not fail for good.
+  func save(_ write: () throws -> JournalEntry) throws {
+    do { _ = try write() } catch { throw UploadStateNotSaved() }
+  }
+
+  /// Brings back every entry whose last write failed. An entry that is still `uploading` here has no transfer.
+  func writeUnsavedAgain() {
+    for (entryID, checkpoint) in unsaved where running[entryID] == nil {
+      let entry = journal.entries.first { $0.id == entryID }
+      do {
+        switch entry?.state {
+        case .uploading: _ = try journal.deferRetry(entryID: entryID, upload: checkpoint)
+        // Nothing is lost here. The same value proves that the journal takes writes again.
+        case .queued: _ = try journal.checkpoint(entryID: entryID, upload: entry?.uploadCheckpoint)
+        default: break
+        }
+        unsaved[entryID] = nil
+      } catch { continue }
+    }
   }
 
   /// A cancelled request looks like a lost connection. The agent stopped it itself, so it is not a failed attempt.
@@ -24,7 +54,7 @@ extension UploadQueue {
   func retryCheckpoint(for error: Error, from checkpoint: UploadCheckpoint, at now: Date) -> UploadCheckpoint {
     var next = checkpoint
     switch error {
-    case BlobReceiptTransportError.unavailable, PlatformDeviceTransportError.unavailable:
+    case BlobReceiptTransportError.unavailable, PlatformDeviceTransportError.unavailable, is UploadStateNotSaved:
       return retryCheckpoint(from: checkpoint, at: now)
     case let BlobReceiptTransportError.retryAfter(retryAfter):
       return retryCheckpoint(from: checkpoint, at: now, retryAfter: retryAfter)

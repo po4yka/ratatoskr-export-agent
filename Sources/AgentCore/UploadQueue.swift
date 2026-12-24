@@ -18,6 +18,8 @@ public actor UploadQueue {
   var passCount = 0
   /// The last pass that tried an entry, so that one pass never tries an entry twice.
   var lastPass: [UUID: Int] = [:]
+  /// The checkpoint of each entry whose last journal write failed. The queue writes it again before the next pass.
+  var unsaved: [UUID: UploadCheckpoint] = [:]
   var statusContinuations: [UUID: AsyncStream<UploadQueueStatus>.Continuation] = [:]
 
   public init(
@@ -86,14 +88,14 @@ public actor UploadQueue {
   }
 
   public func status() -> UploadQueueStatus {
-    UploadQueueStatus(entries: journal.entries)
+    currentStatus()
   }
 
   /// Emits only redacted journal projections; the UI never observes paths or
   /// receipt tokens directly.
   public func statusUpdates() -> AsyncStream<UploadQueueStatus> {
     let id = UUID()
-    let initial = UploadQueueStatus(entries: journal.entries)
+    let initial = currentStatus()
     return AsyncStream { continuation in
       statusContinuations[id] = continuation
       continuation.yield(initial)

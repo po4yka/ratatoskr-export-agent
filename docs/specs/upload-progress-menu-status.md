@@ -7,6 +7,7 @@ change when that state changes.
 
 | State | Title |
 | --- | --- |
+| the journal refused the last write of an upload | `Upload state could not be saved` |
 | an upload runs | `Uploading 1 archive (40%)` |
 | a retry waits for its time | `1 upload retry queued` |
 | an upload is paused | `1 upload paused` |

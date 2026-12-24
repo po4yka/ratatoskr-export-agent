@@ -17,6 +17,7 @@ extension UploadQueue {
   /// that begins meanwhile uses the free slots only and never takes an entry that already runs.
   @discardableResult
   public func runEligible(now: Date = Date()) async -> UploadQueueStatus {
+    writeUnsavedAgain()
     passCount += 1
     let pass = UploadPass(number: passCount, startedAt: now, clockStart: limiter.clock.now())
     let eligibleCount = journal.entries.filter { isEligible($0, at: now) }.count
@@ -25,7 +26,7 @@ extension UploadQueue {
         group.addTask { await self.work(in: pass) }
       }
     }
-    let status = UploadQueueStatus(entries: journal.entries, now: time(in: pass))
+    let status = currentStatus(now: time(in: pass))
     publish(status)
     return status
   }
@@ -45,7 +46,13 @@ extension UploadQueue {
     let now = time(in: pass)
     for entry in journal.entries where lastPass[entry.id, default: 0] < pass.number && isEligible(entry, at: now) {
       lastPass[entry.id] = pass.number
-      guard (try? journal.advance(entryID: entry.id, to: .uploading)) != nil else { continue }
+      do {
+        _ = try journal.advance(entryID: entry.id, to: .uploading)
+        unsaved[entry.id] = nil
+      } catch {
+        unsaved[entry.id] = entry.uploadCheckpoint ?? UploadCheckpoint(chunkSizeBytes: chunkSize)
+        continue
+      }
       let transfer = Task { await self.process(entry, in: pass) }
       running[entry.id] = transfer
       publishStatus()
@@ -74,7 +81,7 @@ extension UploadQueue {
     } else if let blobTransport {
       try await send(entry, through: blobTransport)
     }
-    _ = try journal.advance(entryID: entry.id, to: .uploaded)
+    try save { try journal.advance(entryID: entry.id, to: .uploaded) }
   }
 
   private func operation(
@@ -84,7 +91,7 @@ extension UploadQueue {
     let prepared = try await transport.prepare(
       provider: entry.routing.provider, fingerprint: entry.fingerprint, idempotencyKey: entry.idempotencyKey
     )
-    _ = try journal.bindBackendOperation(entryID: entry.id, operationID: prepared.operationID)
+    try save { try journal.bindBackendOperation(entryID: entry.id, operationID: prepared.operationID) }
     return prepared.operationID
   }
 
@@ -123,7 +130,7 @@ extension UploadQueue {
     // that repeats what is already stored is not, or a permanently failing chunk upload would never run out.
     if indices.count > next.acknowledgedIndices.count { next.attemptCount = 0 }
     next.acknowledgedIndices = indices
-    _ = try journal.checkpoint(entryID: entryID, upload: next)
+    try save { try journal.checkpoint(entryID: entryID, upload: next) }
     publishStatus()
   }
 }
