@@ -9,8 +9,11 @@ public enum ImportStatusMenuProjection {
 
   private static func title(for entry: JournalEntry) -> String {
     let localID = String(entry.id.uuidString.prefix(8)).lowercased()
-    if entry.state == .queued, let checkpoint = entry.uploadCheckpoint, checkpoint.control == .failed {
-      return "\(localID): \(failedUploadTitle(checkpoint.failureReason))"
+    if entry.state == .queued, let checkpoint = entry.uploadCheckpoint {
+      if checkpoint.control == .failed { return "\(localID): \(failedUploadTitle(checkpoint.failureReason))" }
+      if checkpoint.control == .active, checkpoint.failureReason == .serverStorageFull {
+        return "\(localID): Waiting: the server has no room for this archive"
+      }
     }
     if let observation = entry.backendImport {
       let state = backendTitle(observation.presentation)
@@ -24,6 +27,7 @@ public enum ImportStatusMenuProjection {
     switch reason {
     case .retriesExhausted: "Upload failed (retries exhausted)"
     case .sessionExpired: "Upload failed (session expired)"
+    case .serverStorageFull: "Upload failed (the server has no room for this archive)"
     case nil: "Upload failed"
     }
   }

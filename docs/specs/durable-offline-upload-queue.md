@@ -41,16 +41,30 @@ status menu. The transfer itself is in
 | `prepare`, `open` | `404` | retryable |
 | `status`, `chunk`, `finalize` | `404` | the session is gone |
 | `chunk`, `finalize` | `400` | retryable |
+| `prepare`, `open` | `503` `platform.ai_archive.storage_full` | retryable, see [no room](#the-server-has-no-room) |
 | any | `408`, `429`, `5xx` | retryable, honours `Retry-After` |
 | any | any other `4xx` | permanent |
 
-For an answer in the last two rows, a valid error envelope decides: `retryable: true` makes it
+For an answer in the last three rows, a valid error envelope decides: `retryable: true` makes it
 retryable, and `retryable: false` makes it permanent. For example, `418` with `retryable: true` is
 retried, and `503` with `retryable: false` is not. `Retry-After` counts only as a positive number of
 whole seconds.
 
 Examples of a permanent answer are `403` `chatgpt.account.unmapped` on `finalize`, and `413`
 `payload_too_large` on `prepare` or on a chunk.
+
+`503` `platform.ai_archive.finalize_running` on `finalize` is an ordinary retryable answer. The next run
+finds every chunk received, sends none of them again and asks `finalize` again. At the default delays, the
+24 retries span more than 15 hours.
+
+## The server has no room
+
+- The code `platform.ai_archive.storage_full` means that the server has no room for this archive now. The entry
+  stays in the queue with the usual delays and the usual bound of attempts.
+- While it waits, the row of the archive says "Waiting: the server has no room for this archive". The text ends
+  with the next successful `open` or with another kind of failure.
+- When the attempts run out, the row says "Upload failed (the server has no room for this archive)". The user
+  frees room on the server and chooses Retry Now.
 
 ## Which 401 costs the pairing
 
@@ -77,7 +91,7 @@ Examples of a permanent answer are `403` `chatgpt.account.unmapped` on `finalize
   once. A later chunk is read and sent only when the chunks before it are paid for at that rate. Time
   without an upload earns no credit, so there is no burst after a pause.
 - A pass sends an archive to its end, whatever its size, and stores a checkpoint after every acknowledged
-  chunk. At the default of 8 MiB a second, an archive of 2 GiB takes at least 4 minutes and 16 seconds.
+  chunk. At the default of 8 MiB a second, an archive of 10 GiB takes at least 21 minutes and 20 seconds.
 - A large archive holds one upload slot until it ends. With the default of two slots, the other entries go
   through the second slot meanwhile, one after the other, and share the rate with the large archive. When
   every slot is taken, or `maxConcurrentUploads` is 1, the other entries stay `queued`, and the next one
@@ -106,5 +120,5 @@ Examples of a permanent answer are `403` `chatgpt.account.unmapped` on `finalize
 - Pause and cancel stop further requests. The preserved archive stays.
 - Retry Now makes the entry eligible at once, with a fresh attempt and reopen budget and no failure
   reason.
-- The menu row of a failed entry names the reason: "Upload failed (retries exhausted)" or "Upload failed
-  (session expired)".
+- The menu row of a failed entry names the reason: "Upload failed (retries exhausted)", "Upload failed
+  (session expired)" or "Upload failed (the server has no room for this archive)".

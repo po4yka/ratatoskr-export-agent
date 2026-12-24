@@ -144,7 +144,7 @@ The flow:
 
 The agent never writes directly to ChatGPT/Claude database schemas or BlobStore paths.
 
-The default `maxArchiveBytes` is 2 GiB, equal to Platform's default archive ceiling (`archive_staging.max_archive_bytes`). When Platform answers a prepare or chunk request with HTTP 413 (`payload_too_large`), the failure is permanent: the entry stops automatic retry, keeps its preserved archive, and shows as an upload that needs attention until the user retries it. Lower `maxArchiveBytes` or raise the Platform ceiling so the two agree.
+The default `maxArchiveBytes` is 10 GiB, equal to Platform's default archive ceiling (`archive_staging.max_archive_bytes`). When Platform answers a prepare or chunk request with HTTP 413 (`payload_too_large`), the failure is permanent: the entry stops automatic retry, keeps its preserved archive, and shows as an upload that needs attention until the user retries it. Lower `maxArchiveBytes` or raise the Platform ceiling so the two agree.
 
 ### Which responses cost the pairing and which stop an upload
 
@@ -170,7 +170,7 @@ When no route rule applies and the body parses as an error envelope, its `retrya
 
 A resumption token that Edge dropped is not retried: the agent discards the token and the acknowledged chunks, and the next run opens a new session for the same operation with a new `Idempotency-Key` (the journal key plus `/session-<n>`) and sends the chunks again. One entry reopens at most `maxSessionReopens` times (default 3, kept in the journal checkpoint); the fourth drop fails the entry with the reason `session_expired`.
 
-Retries are bounded. `UploadRetryPolicy.maximumAttempts` (default 24, about one day at the 5 s initial delay doubling to the 3600 s cap) counts consecutive retryable failures; the next one fails the entry with the reason `retries_exhausted`. A stop by the agent itself (pause, sleep, network loss, quit) does not count, and a chunk the receiver acknowledged resets the count. A failed entry shows its reason in the status menu ("Upload failed (retries exhausted)", "Upload failed (session expired)"), keeps its preserved archive, and waits for Retry Now, which gives it a fresh attempt and reopen budget.
+Retries are bounded. `UploadRetryPolicy.maximumAttempts` (default 24, about one day at the 5 s initial delay doubling to the 3600 s cap) counts consecutive retryable failures; the next one fails the entry with the reason `retries_exhausted`. A stop by the agent itself (pause, sleep, network loss, quit) does not count, and a chunk the receiver acknowledged resets the count. A failed entry shows its reason in the status menu ("Upload failed (retries exhausted)", "Upload failed (session expired)", "Upload failed (the server has no room for this archive)"), keeps its preserved archive, and waits for Retry Now, which gives it a fresh attempt and reopen budget.
 
 ## Obsidian vaults (the `cli` channel)
 

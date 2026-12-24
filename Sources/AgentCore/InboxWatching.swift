@@ -94,7 +94,7 @@ public struct CoordinatorConfiguration: Sendable {
   public static let defaultValue = CoordinatorConfiguration(
     debounceWindow: 0.5,
     quietInterval: 30,
-    maxArchiveBytes: 2 * 1024 * 1024 * 1024
+    maxArchiveBytes: AgentConfiguration.defaultMaxArchiveBytes
   )
 
   public init(

@@ -20,10 +20,13 @@ public struct UploadCheckpoint: Codable, Equatable, Sendable {
     case failed
   }
 
-  /// Why the queue stopped retrying an entry on its own. Absent for a failure that has no further detail.
+  /// Why the queue stopped retrying an entry on its own, or what an active entry waits for. Absent for a failure that
+  /// has no further detail.
   public enum FailureReason: String, Codable, Sendable {
     case retriesExhausted = "retries_exhausted"
     case sessionExpired = "session_expired"
+    /// The only reason that an active entry can have, too: the retries go on.
+    case serverStorageFull = "server_storage_full"
   }
 
   /// An opaque receiver token, absent until the digest-first session opens.
