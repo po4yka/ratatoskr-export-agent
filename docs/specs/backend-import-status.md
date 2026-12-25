@@ -30,6 +30,9 @@ operation answers. The user sees it as one menu row per archive.
 ## Polling
 
 - The agent polls `GET /v1/operations/{id}` for an uploaded archive until its status is terminal.
+- The upload queue can learn the end first, from
+  [an open after the end](durable-offline-upload-queue.md#an-open-after-the-end). The next poll then gives the notice
+  and confirms the entry as usual.
 - For an upload that failed for good, the queue asks the same route once. The rule is in
   [durable-offline-upload-queue.md](durable-offline-upload-queue.md#an-operation-that-ended).
 - It stores the last valid observation: the operation id, the status and the observation time. The menu

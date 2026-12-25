@@ -66,6 +66,8 @@ public enum BlobReceiptTransportError: Error, Equatable, Sendable {
   case expiredSession
   /// The user stopped this import in another client.
   case importCancelled
+  /// The operation is over, so Platform opens no session for it. Only the operation tells how it ended.
+  case operationEnded
   case authentication
   case policy
   case validation

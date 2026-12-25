@@ -26,15 +26,17 @@ The upload queue, the menu and the diagnostics read it.
 ## Rounds
 
 - A round is one sending of the archive to Platform. Each entry starts in round 1, and an entry without a stored
-  round is in round 1. Only the user starts the next one, with
-  [Send Again](durable-offline-upload-queue.md#send-again).
+  round is in round 1. The user starts the next one with [Send Again](durable-offline-upload-queue.md#send-again).
+  The agent starts one by itself only after
+  [an open for a stale operation](durable-offline-upload-queue.md#an-open-after-the-end).
 - A new round keeps the id, the digest, the route and the managed copy. It adds 1 to the round, takes the key of
   that round, sets the state to `queued`, and drops the operation id, the last status and everything about the
   upload.
 - The journal accepts a new round only after an import that ended as failed or cancelled, or after an upload that Platform
-  refused because the import was cancelled. A replay checks the same rule. An entry whose key does not belong to
+  refused because the import was cancelled. It accepts an automatic round only from an `uploading` entry with an
+  operation. That round also stores how many automatic rounds came in a row. A replay checks the same rules. An entry whose key does not belong to
   its round is a safe stop.
-- An older version that does not know a new round, or the import status `cancelled`, stops safely on a journal
+- An older version that does not know a new round, an automatic round or the import status `cancelled`, stops safely on a journal
   that holds one.
 
 ## Recovery

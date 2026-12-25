@@ -60,6 +60,8 @@ public struct BackendImportObservation: Codable, Equatable, Sendable {
 public struct BackendImportOperationFact: Equatable, Sendable {
   public let presentation: BackendImportPresentation
   public let backendUpdatedAt: Date?
+  /// Platform ended the operation because nothing happened for too long, and it names no other failure.
+  public let wentStale: Bool
 }
 
 public enum BackendImportStatusError: Error, Equatable, Sendable {
@@ -83,20 +85,21 @@ public enum BackendImportStatusMapper {
       throw BackendImportStatusError.invalidPayload
     }
 
+    return BackendImportOperationFact(
+      presentation: try presentation(of: payload), backendUpdatedAt: payload.statusChangedAt, wentStale: payload.wentStale
+    )
+  }
+
+  private static func presentation(of payload: OperationPayload) throws -> BackendImportPresentation {
     switch payload.status {
-    case "accepted", "queued", "running":
-      return BackendImportOperationFact(presentation: .processing, backendUpdatedAt: payload.statusChangedAt)
-    case "failed":
-      return BackendImportOperationFact(presentation: .failed, backendUpdatedAt: payload.statusChangedAt)
-    case "cancelled":
-      return BackendImportOperationFact(presentation: .cancelled, backendUpdatedAt: payload.statusChangedAt)
+    case "accepted", "queued", "running": return .processing
+    case "failed": return .failed
+    case "cancelled": return .cancelled
     case "succeeded", "partially_succeeded":
       guard let summary = payload.results.first(where: { $0.validSummary != nil })?.validSummary else {
-        return BackendImportOperationFact(presentation: .unverified, backendUpdatedAt: payload.statusChangedAt)
+        return .unverified
       }
-      let presentation: BackendImportPresentation = summary.completeness == "complete"
-        ? .importedComplete : .importedWithGaps(gapCount: summary.gapCount)
-      return BackendImportOperationFact(presentation: presentation, backendUpdatedAt: payload.statusChangedAt)
+      return summary.completeness == "complete" ? .importedComplete : .importedWithGaps(gapCount: summary.gapCount)
     default:
       throw BackendImportStatusError.invalidPayload
     }
@@ -107,15 +110,22 @@ private struct OperationPayload: Decodable {
   let status: String
   let results: [OperationResult]
   let statusChangedAt: Date?
+  let wentStale: Bool
 
-  private enum CodingKeys: String, CodingKey { case status, results, statusChangedAt = "status_changed_at" }
+  private enum CodingKeys: String, CodingKey { case status, results, errors, statusChangedAt = "status_changed_at" }
 
   init(from decoder: Decoder) throws {
     let values = try decoder.container(keyedBy: CodingKeys.self)
     status = try values.decode(String.self, forKey: .status)
     results = try values.decodeIfPresent([OperationResult].self, forKey: .results) ?? []
     statusChangedAt = try values.decodeIfPresent(Date.self, forKey: .statusChangedAt)
+    let codes = (try? values.decodeIfPresent([OperationError].self, forKey: .errors))?.map(\.code) ?? []
+    wentStale = status == "failed" && !codes.isEmpty && codes.allSatisfy { $0 == "platform.operation.stale" }
   }
+}
+
+private struct OperationError: Decodable {
+  let code: String?
 }
 
 private struct OperationResult: Decodable {

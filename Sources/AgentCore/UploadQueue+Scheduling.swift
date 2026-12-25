@@ -64,6 +64,8 @@ extension UploadQueue {
   private func process(_ entry: JournalEntry, in pass: UploadPass) async {
     do {
       try await transfer(entry)
+    } catch BlobReceiptTransportError.operationEnded {
+      await goOnAfterEnd(entryID: entry.id, now: { self.time(in: pass) })
     } catch {
       recordFailure(entryID: entry.id, error: error, now: time(in: pass))
       await recordEndedOperation(entryID: entry.id, now: time(in: pass))
@@ -130,7 +132,10 @@ extension UploadQueue {
     next.failureReason = nil
     // The failure count is of consecutive failures: a chunk the receiver took is progress. A bare status answer
     // that repeats what is already stored is not, or a permanently failing chunk upload would never run out.
-    if indices.count > next.acknowledgedIndices.count { next.attemptCount = 0 }
+    if indices.count > next.acknowledgedIndices.count {
+      next.attemptCount = 0
+      next.automaticRounds = nil
+    }
     next.acknowledgedIndices = indices
     try save { try journal.checkpoint(entryID: entryID, upload: next) }
     publishStatus()

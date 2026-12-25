@@ -12,8 +12,8 @@ enum PlatformArchiveRoute: Sendable {
 /// Maps one failed Platform answer on the archive routes to the error the upload queue classifies
 /// (XR-021 CONTRACTS.md section R5-05 rule 1).
 ///
-/// Precedence: `401`, `403` and `413` keep their meaning; then a cancelled import; then the explicit route rows; then the `retryable`
-/// member of the `ErrorEnvelope` when the body parses as one; then the status class (408, 429 and 5xx are
+/// Precedence: `401`, `403` and `413` keep their meaning; then a cancelled import and an ended operation; then the
+/// explicit route rows; then the `retryable` member of the `ErrorEnvelope` when the body parses as one; then the status class (408, 429 and 5xx are
 /// retryable, every other 4xx is permanent). A retryable result carries `Retry-After` when the header is
 /// present. The route rows come before the envelope because Platform marks a 404 for a dead session
 /// `retryable: false`, yet reopening the session is the recovery.
@@ -25,6 +25,7 @@ struct PlatformAnswerClassifier {
 
   private static let storageFullCode = "platform.ai_archive.storage_full"
   private static let cancelledCode = "platform.ai_archive.cancelled"
+  private static let endedCode = "platform.ai_archive.ended"
 
   let route: PlatformArchiveRoute
   let statusCode: Int
@@ -44,6 +45,7 @@ struct PlatformAnswerClassifier {
     case 403: return PlatformDeviceTransportError.refusedPermanently
     case 413: return PlatformDeviceTransportError.payloadTooLarge
     case 409 where envelope?.code == Self.cancelledCode: return BlobReceiptTransportError.importCancelled
+    case 409 where route == .open && envelope?.code == Self.endedCode: return BlobReceiptTransportError.operationEnded
     case 400...599: return routeRule ?? envelopeOrStatusClass
     default: return PlatformDeviceTransportError.unavailable
     }

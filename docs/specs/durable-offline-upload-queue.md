@@ -38,6 +38,7 @@ status menu. The transfer itself is in
 | any | `401` | see [the pairing](#which-401-costs-the-pairing) |
 | any | `403`, `413` | permanent |
 | any | `409` `platform.ai_archive.cancelled` | the import is [cancelled](#an-import-that-was-cancelled) |
+| `open` | `409` `platform.ai_archive.ended` | the operation [is over](#an-open-after-the-end) |
 | `prepare`, `open` | `400`, `409`, `422` | permanent |
 | `prepare`, `open` | `404` | retryable |
 | `status`, `chunk`, `finalize` | `404` | the session is gone |
@@ -86,6 +87,27 @@ finds every chunk received, sends none of them again and asks `finalize` again. 
 - `failed` or `cancelled` becomes the [import status](backend-import-status.md) of the entry, and its row says "Import
   failed" or "Import cancelled". Any other status, an invalid answer or no answer changes nothing: the row stays
   "Upload failed" with Retry Now.
+
+## An open after the end
+
+- Platform ends the session of an upload 24 hours after its last chunk, and then the operation as `failed` with the
+  code `platform.operation.stale`. This happens when a Mac is off in the middle of an upload. The next `status` is
+  `404`, and the `open` after it is `409` with the code `platform.ai_archive.ended`.
+- The queue then asks `GET /v1/operations/{id}`:
+
+| The operation | The entry |
+| --- | --- |
+| `succeeded`, `partially_succeeded` | becomes `uploaded` with that import status, because only the answer to `finalize` was lost |
+| `failed`, and `platform.operation.stale` is the only error code | begins the next [round](durable-local-journal.md#rounds) by itself, and the next pass sends the archive from the first chunk |
+| `failed` with any other code or with none, `cancelled` | waits for [Send Again](#send-again) |
+| no answer, an invalid answer, or a status that is not an end | waits in the queue as after any retryable failure, and asks again at the next `open` |
+
+- At most `maxSessionReopens` rounds in a row begin by themselves (default 3). After that, the row says "Import
+  failed" and only Send Again goes on.
+- A chunk that Platform stores in a round starts this count again. The bound is there against a loop that makes no
+  progress. A round that stored a chunk made progress, and it can go stale only after 24 hours without another one.
+- When the managed copy is gone, no round begins, and the entry waits for the user.
+- A pause or a cancel that the user asked for meanwhile goes first.
 
 ## Which 401 costs the pairing
 
@@ -152,7 +174,8 @@ finds every chunk received, sends none of them again and asks `finalize` again. 
   and so a new operation. Without a new key, Platform would give the ended operation back.
 - It is offered for an operation that [ended](#an-operation-that-ended) as `failed` or `cancelled`, before or after the
   end of the upload, and for an upload that ended because the import was cancelled. A running import, an import with a result and an import with an unverified result do not have it.
-- Only the user starts it. The agent never sends an archive again by itself.
+- Only the user starts it. The agent sends an archive again by itself in one case: after
+  [an open for a stale operation](#an-open-after-the-end), because nobody imported that archive.
 - The archive waits as `queued` with a fresh attempt and reopen budget, and the next pass sends it. Every repeat of a
   request within the round has the key of the round. A session that replaces a dead one adds `/session-<n>` to it.
 - When the managed copy is gone, nothing changes and the user sees "This archive cannot be sent again. The copy that

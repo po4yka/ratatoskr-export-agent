@@ -35,13 +35,29 @@ extension JournalEntry {
 
   /// The same archive at the start of its next round, or nil when this round has not ended without a result.
   var nextRound: JournalEntry? {
-    guard canSendAgain else { return nil }
+    canSendAgain ? inNextRound(checkpoint: nil) : nil
+  }
+
+  /// The next round of an upload whose operation is over, without the user. The count of such rounds goes on.
+  func nextAutomaticRound(chunkSizeBytes: Int) -> JournalEntry? {
+    guard state == .uploading, operationID != nil else { return nil }
+    let count = (uploadCheckpoint?.automaticRounds ?? 0) + 1
+    return inNextRound(checkpoint: UploadCheckpoint(chunkSizeBytes: chunkSizeBytes, automaticRounds: count))
+  }
+
+  func beginsRound(after previous: JournalEntry) -> Bool {
+    if self == previous.nextRound { return true }
+    guard let chunkSizeBytes = uploadCheckpoint?.chunkSizeBytes else { return false }
+    return self == previous.nextAutomaticRound(chunkSizeBytes: chunkSizeBytes)
+  }
+
+  private func inNextRound(checkpoint: UploadCheckpoint?) -> JournalEntry {
     var next = self
     next.round += 1
     next.idempotencyKey = JournalIdentity.idempotencyKey(for: fingerprint, round: next.round)
     next.state = .queued
     next.operationID = nil
-    next.uploadCheckpoint = nil
+    next.uploadCheckpoint = checkpoint
     next.backendImport = nil
     return next
   }
