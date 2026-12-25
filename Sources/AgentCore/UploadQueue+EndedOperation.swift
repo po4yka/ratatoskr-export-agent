@@ -35,7 +35,8 @@ extension UploadQueue {
     }
   }
 
-  /// The bound stops a loop that stores nothing. A stored chunk starts the count again.
+  /// A stored chunk does not start the count again. The next round begins at the first chunk, so an archive that is too
+  /// slow for one session would go out again and again without an end.
   private func mayBeginRound(_ entry: JournalEntry) -> Bool {
     guard let path = entry.managedArchivePath, FileManager.default.fileExists(atPath: path) else { return false }
     return (entry.uploadCheckpoint?.automaticRounds ?? 0) < maxSessionReopens

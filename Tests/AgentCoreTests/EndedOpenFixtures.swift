@@ -1,7 +1,22 @@
 import Foundation
+import XCTest
 @testable import AgentCore
 
 extension EndedOpenTests {
+  func assertWaitsForTheUser(
+    _ scenario: PlatformArchiveScenario, row: String, operationRequests: Int, line: UInt = #line
+  ) async throws {
+    let status = await scenario.run(at: 100)
+    let entry = try await scenario.entry()
+    XCTAssertEqual(entry.round, 1, line: line)
+    XCTAssertEqual(status.items.map(\.canSendAgain), [true], line: line)
+    XCTAssertEqual(status.items.map(\.canRetry), [false], line: line)
+    let title = try XCTUnwrap(ImportStatusMenuProjection.titles(entries: [entry]).first)
+    XCTAssertTrue(title.contains(": \(row)"), title, line: line)
+    let asked = scenario.server.log.filter { $0.hasPrefix("GET /v1/operations/") }.count
+    XCTAssertEqual(asked, operationRequests, line: line)
+  }
+
   func endedScenario(
     operation: (Int, String), code: String = "platform.ai_archive.ended"
   ) throws -> PlatformArchiveScenario {

@@ -41,7 +41,7 @@ public struct UploadCheckpoint: Codable, Equatable, Sendable {
   /// How many times Platform dropped the session and the entry opened a new one.
   public internal(set) var sessionReopens: Int
   public internal(set) var failureReason: FailureReason?
-  /// How many rounds in a row the agent began by itself and stored no chunk in. Absent for none.
+  /// How many rounds in a row the agent began by itself. Absent for none.
   public internal(set) var automaticRounds: Int?
 
   public init(

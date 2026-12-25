@@ -13,8 +13,8 @@ enum PlatformArchiveRoute: Sendable {
 /// (XR-021 CONTRACTS.md section R5-05 rule 1).
 ///
 /// Precedence: `401`, `403` and `413` keep their meaning; then a cancelled import and an ended operation; then the
-/// explicit route rows; then the `retryable` member of the `ErrorEnvelope` when the body parses as one; then the status class (408, 429 and 5xx are
-/// retryable, every other 4xx is permanent). A retryable result carries `Retry-After` when the header is
+/// explicit route rows; then the `retryable` member of the `ErrorEnvelope` when the body parses as one; then the
+/// status class (408, 429 and 5xx are retryable, every other 4xx is permanent). A retryable result carries `Retry-After` when the header is
 /// present. The route rows come before the envelope because Platform marks a 404 for a dead session
 /// `retryable: false`, yet reopening the session is the recovery.
 struct PlatformAnswerClassifier {

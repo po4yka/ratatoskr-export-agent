@@ -104,8 +104,9 @@ finds every chunk received, sends none of them again and asks `finalize` again. 
 
 - At most `maxSessionReopens` rounds in a row begin by themselves (default 3). After that, the row says "Import
   failed" and only Send Again goes on.
-- A chunk that Platform stores in a round starts this count again. The bound is there against a loop that makes no
-  progress. A round that stored a chunk made progress, and it can go stale only after 24 hours without another one.
+- A chunk that Platform stores in a round does not start this count again, because the next round begins at the first
+  chunk. A session lives for at most 7 days, so an archive that needs longer would go out again and again without an
+  end. Send Again and Retry Now start the count again.
 - When the managed copy is gone, no round begins, and the entry waits for the user.
 - A pause or a cancel that the user asked for meanwhile goes first.
 
