@@ -13,7 +13,7 @@ final class EndedOperationTests: XCTestCase {
 
   func testARefusedUploadOfAnEndedOperationOffersSendAgain() async throws {
     for (operation, row) in [("failed", "Import failed"), ("cancelled", "Import cancelled")] {
-      let scenario = try refusedScenario(operation: (200, #"{"status":"\(operation)"}"#))
+      let scenario = try refusedScenario(operation: (200, #"{"status":"\#(operation)"}"#))
       let status = await scenario.run(at: 100)
       let entry = try await scenario.entry()
       XCTAssertEqual(status.items.map(\.canSendAgain), [true], operation)
