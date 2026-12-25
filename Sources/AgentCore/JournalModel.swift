@@ -27,6 +27,8 @@ public struct UploadCheckpoint: Codable, Equatable, Sendable {
     case sessionExpired = "session_expired"
     /// The only reason that an active entry can have, too: the retries go on.
     case serverStorageFull = "server_storage_full"
+    /// The user stopped the import in another client. Only Send Again goes on from here.
+    case importCancelled = "import_cancelled"
   }
 
   /// An opaque receiver token, absent until the digest-first session opens.

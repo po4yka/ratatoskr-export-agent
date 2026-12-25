@@ -8,6 +8,8 @@ public struct UploadQueueItemStatus: Equatable, Sendable {
   public let canPause: Bool
   public let canRetry: Bool
   public let canCancel: Bool
+  /// The import of this archive ended without a result, and the user may start a new round.
+  public let canSendAgain: Bool
 }
 
 /// Privacy-safe projection used by UI surfaces; it never contains paths or digests.
@@ -51,7 +53,8 @@ public struct UploadQueueStatus: Equatable, Sendable {
         title: entry.state == .uploading ? "Uploading archive" : control == .active ? "Queued archive" : "Paused archive",
         canPause: control == .active,
         canRetry: entry.state == .queued && (control == .paused || control == .failed),
-        canCancel: true
+        canCancel: true,
+        canSendAgain: false
       )
     }
   }

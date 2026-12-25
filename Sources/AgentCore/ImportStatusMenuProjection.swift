@@ -28,7 +28,7 @@ public enum ImportStatusMenuProjection {
     case .retriesExhausted: "Upload failed (retries exhausted)"
     case .sessionExpired: "Upload failed (session expired)"
     case .serverStorageFull: "Upload failed (the server has no room for this archive)"
-    case nil: "Upload failed"
+    case .importCancelled, nil: "Upload failed"
     }
   }
 
