@@ -43,7 +43,7 @@ final class SendAgainMenuTests: XCTestCase {
       operationID: operationID,
       uploadCheckpoint: checkpoint,
       backendImport: presentation.map {
-        BackendImportObservation(operationID: operationID, presentation: $0, observedAt: Date())
+        BackendImportObservation(operationID: operationID, presentation: $0, observedAt: Date(timeIntervalSince1970: 0))
       }
     )
   }
