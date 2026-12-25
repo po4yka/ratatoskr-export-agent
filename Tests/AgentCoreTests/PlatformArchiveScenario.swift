@@ -10,7 +10,8 @@ struct PlatformArchiveScenario {
 
   static func make(
     retryPolicy: UploadRetryPolicy = UploadRetryPolicy(initialDelay: 1, maximumDelay: 1),
-    configuration: AgentConfiguration = .defaultValue
+    configuration: AgentConfiguration = .defaultValue,
+    asksOperations: Bool = false
   ) throws -> PlatformArchiveScenario {
     let bytes = Data((0..<150_000).map { UInt8($0 % 251) })
     let fingerprint = ArchiveFingerprint(
@@ -31,13 +32,16 @@ struct PlatformArchiveScenario {
     ResumableURLProtocol.interceptor = { server.answer($0) }
     let session = URLSessionConfiguration.ephemeral
     session.protocolClasses = [ResumableURLProtocol.self]
+    let origin = URL(string: "https://ratatoskr.example")!
     let transport = PlatformArchiveHTTPTransport(
-      origin: URL(string: "https://ratatoskr.example")!,
-      authorizer: ScenarioAuthorizer(),
-      session: URLSession(configuration: session)
+      origin: origin, authorizer: ScenarioAuthorizer(), session: URLSession(configuration: session)
+    )
+    let operations = URLSessionBackendOperationPoller(
+      origin: origin, authorizer: ScenarioAuthorizer(), session: URLSession(configuration: session)
     )
     let queue = UploadQueue(
-      journal: journal, operationTransport: transport, configuration: configuration, retryPolicy: retryPolicy
+      journal: journal, operationTransport: transport, operations: asksOperations ? operations : nil,
+      configuration: configuration, retryPolicy: retryPolicy
     )
     return PlatformArchiveScenario(queue: queue, server: server)
   }
