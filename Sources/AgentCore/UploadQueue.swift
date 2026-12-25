@@ -6,6 +6,8 @@ public actor UploadQueue {
   let journal: LocalArchiveJournal
   let blobTransport: (any BlobReceiptTransport)?
   let operationTransport: (any PlatformArchiveOperationTransport)?
+  /// Tells how the operation of a refused upload ended.
+  let operations: (any BackendOperationPolling)?
   let retryPolicy: UploadRetryPolicy
   let limiter: UploadAdmissionLimiter
   let chunkSize: Int
@@ -32,6 +34,7 @@ public actor UploadQueue {
     self.journal = journal
     blobTransport = transport
     operationTransport = nil
+    operations = nil
     self.retryPolicy = retryPolicy
     self.limiter = limiter
     self.chunkSize = chunkSize
@@ -49,6 +52,7 @@ public actor UploadQueue {
     self.journal = journal
     blobTransport = transport
     operationTransport = nil
+    operations = nil
     self.retryPolicy = retryPolicy
     limiter = UploadAdmissionLimiter(
       maximumActive: configuration.maxConcurrentUploads,
@@ -65,6 +69,7 @@ public actor UploadQueue {
   public init(
     journal: LocalArchiveJournal,
     operationTransport: any PlatformArchiveOperationTransport,
+    operations: (any BackendOperationPolling)? = nil,
     configuration: AgentConfiguration,
     retryPolicy: UploadRetryPolicy = UploadRetryPolicy(),
     clock: UploadClock = .continuous
@@ -72,6 +77,7 @@ public actor UploadQueue {
     self.journal = journal
     blobTransport = nil
     self.operationTransport = operationTransport
+    self.operations = operations
     self.retryPolicy = retryPolicy
     limiter = UploadAdmissionLimiter(
       maximumActive: configuration.maxConcurrentUploads,

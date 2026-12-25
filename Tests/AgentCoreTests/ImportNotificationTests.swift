@@ -50,6 +50,12 @@ final class ImportNotificationTests: XCTestCase {
     XCTAssertEqual(results.filter { $0 }.count, 1)
   }
 
+  func testACancelledImportIsNotReportedAsAFailure() {
+    let notice = AgentNotification(presentation: .cancelled)
+    XCTAssertEqual(notice.title, "Archive import cancelled")
+    XCTAssertEqual(notice.body, "Your archive import was cancelled.")
+  }
+
   private func terminalEntry() throws -> (LocalArchiveJournal, JournalEntry) {
     let url = FileManager.default.temporaryDirectory
       .appendingPathComponent(UUID().uuidString).appendingPathComponent("journal.ndjson")

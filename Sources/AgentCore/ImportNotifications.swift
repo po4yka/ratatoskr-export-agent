@@ -10,6 +10,9 @@ extension AgentNotification {
     case .importedWithGaps, .unverified:
       title = "Archive import needs attention"
       body = "Your archive import completed with information to review."
+    case .cancelled:
+      title = "Archive import cancelled"
+      body = "Your archive import was cancelled."
     case .failed:
       title = "Archive import failed"
       body = "Your archive import could not be completed."

@@ -8,14 +8,19 @@ public enum BackendImportPresentation: Equatable, Codable, Sendable {
   case importedComplete
   case importedWithGaps(gapCount: Int)
   case failed
+  /// The user stopped the import.
+  case cancelled
   case unverified
 }
 
 public extension BackendImportPresentation {
+  /// The operation ended and gave no archive, so only a new round goes on.
+  var endedWithoutResult: Bool { self == .failed || self == .cancelled }
+
   /// Whether this projection represents an outcome that cannot progress further.
   var isTerminal: Bool {
     switch self {
-    case .importedComplete, .importedWithGaps, .failed, .unverified:
+    case .importedComplete, .importedWithGaps, .failed, .cancelled, .unverified:
       true
     case .archived, .uploading, .processing:
       false
@@ -81,8 +86,10 @@ public enum BackendImportStatusMapper {
     switch payload.status {
     case "accepted", "queued", "running":
       return BackendImportOperationFact(presentation: .processing, backendUpdatedAt: payload.statusChangedAt)
-    case "failed", "cancelled":
+    case "failed":
       return BackendImportOperationFact(presentation: .failed, backendUpdatedAt: payload.statusChangedAt)
+    case "cancelled":
+      return BackendImportOperationFact(presentation: .cancelled, backendUpdatedAt: payload.statusChangedAt)
     case "succeeded", "partially_succeeded":
       guard let summary = payload.results.first(where: { $0.validSummary != nil })?.validSummary else {
         return BackendImportOperationFact(presentation: .unverified, backendUpdatedAt: payload.statusChangedAt)

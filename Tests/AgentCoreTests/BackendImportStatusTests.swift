@@ -18,6 +18,10 @@ final class BackendImportStatusTests: XCTestCase {
     XCTAssertEqual(try BackendImportStatusMapper.map(failedFixture), .failed)
   }
 
+  func testACancelledOperationIsNotAFailure() throws {
+    XCTAssertEqual(try BackendImportStatusMapper.map(Data(#"{"status":"cancelled"}"#.utf8)), .cancelled)
+  }
+
   private func fixture(status: String, completeness: String) -> Data {
     Data("""
     {

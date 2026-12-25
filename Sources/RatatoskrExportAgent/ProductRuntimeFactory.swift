@@ -44,7 +44,8 @@ enum ProductRuntimeFactory {
     )
     let archiveTransport = SessionBoundArchiveOperationTransport(session: session)
     let queue = UploadQueue(
-      journal: journal, operationTransport: archiveTransport, configuration: configuration
+      journal: journal, operationTransport: archiveTransport,
+      operations: SessionBoundBackendOperationPoller(session: session), configuration: configuration
     )
     let backend = makeBackend(journal: journal, session: session)
     let reminders = try makeReminders(support: support)

@@ -26,6 +26,7 @@ The local macOS notifications of the agent. When a watched-item reminder is due 
 | complete | Archive import complete | Your archive import has completed. |
 | with gaps, or unverified | Archive import needs attention | Your archive import completed with information to review. |
 | failed | Archive import failed | Your archive import could not be completed. |
+| cancelled | Archive import cancelled | Your archive import was cancelled. |
 | watched items | Watched items need attention | Open Ratatoskr to review watched items. |
 
 The texts are fixed. A notification never holds a provider, an archive id, a filename, a folder name, a path,

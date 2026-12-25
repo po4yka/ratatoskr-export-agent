@@ -15,19 +15,23 @@ operation answers. The user sees it as one menu row per archive.
 | `succeeded` or `partially_succeeded`, valid summary, `completeness` is `complete` | `importedComplete` | Imported complete |
 | the same, any other valid completeness | `importedWithGaps`, with the reported gap count | Imported with gaps |
 | the same, no valid summary | `unverified` | Import status unverified |
-| `failed`, `cancelled` | `failed` | Import failed |
+| `failed` | `failed` | Import failed |
+| `cancelled` | `cancelled` | Import cancelled |
 
-- `importedComplete`, `importedWithGaps`, `failed` and `unverified` are terminal. `unverified` is
+- `importedComplete`, `importedWithGaps`, `failed`, `cancelled` and `unverified` are terminal. `unverified` is
   never presented as a completed import.
 - A summary is valid only in a result of kind `ai_archive.import` whose `target` is
   `ai_archive:<archive id>`, with a UUID archive id, a provider and no negative count. `complete` needs
   a gap count of 0. `conversations_complete`, `structurally_partial`, `assets_partial`, `unknown` and
   `failed_validation` need a gap count above 0.
 - The backend error text is never shown.
+- An older version stored a cancelled import as `failed`. Such an entry keeps the text "Import failed".
 
 ## Polling
 
 - The agent polls `GET /v1/operations/{id}` for an uploaded archive until its status is terminal.
+- For an upload that failed for good, the queue asks the same route once. The rule is in
+  [durable-offline-upload-queue.md](durable-offline-upload-queue.md#an-operation-that-ended).
 - It stores the last valid observation: the operation id, the status and the observation time. The menu
   row shows that time as "last known".
 - When a poll is unreachable or its answer is invalid, the stored observation stays as it is. The agent

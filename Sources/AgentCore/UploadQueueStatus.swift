@@ -12,7 +12,7 @@ public struct UploadQueueItemStatus: Equatable, Sendable {
   public let canSendAgain: Bool
 
   static func endedImport(_ entry: JournalEntry) -> UploadQueueItemStatus {
-    let outcome = entry.isCancelledUpload ? "Import cancelled" : "Import failed"
+    let outcome = entry.isCancelledImport ? "Import cancelled" : "Import failed"
     return UploadQueueItemStatus(
       id: entry.id,
       title: "\(ImportStatusMenuProjection.localID(of: entry)): \(outcome)",
@@ -43,7 +43,7 @@ public struct UploadQueueStatus: Equatable, Sendable {
     }
     activeTotalBytes = activeEntries.reduce(0) { $0 + $1.fingerprint.byteSize }
     pausedCount = entries.filter { $0.uploadCheckpoint?.control == .paused }.count
-    failedCount = entries.filter { $0.uploadCheckpoint?.control == .failed && !$0.isCancelledUpload }.count
+    failedCount = entries.filter { $0.uploadCheckpoint?.control == .failed && !$0.isCancelledImport }.count
     queuedCount =
       entries.filter {
         $0.state == .queued && ($0.uploadCheckpoint?.control ?? .active) == .active

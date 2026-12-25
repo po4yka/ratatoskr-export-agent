@@ -18,6 +18,15 @@ final class SendAgainMenuTests: XCTestCase {
     XCTAssertEqual(uploadActions(for: makeEntry(state: .queued, checkpoint: checkpoint)).map(\.title), ["Send Again"])
   }
 
+  func testAnEndedOperationOffersSendAgainOnly() {
+    let refused = UploadCheckpoint(chunkSizeBytes: 1, control: .failed)
+    XCTAssertEqual(uploadActions(for: makeEntry(state: .confirmed, import: .cancelled)).map(\.title), ["Send Again"])
+    for ended in [BackendImportPresentation.failed, .cancelled] {
+      let entry = makeEntry(state: .queued, checkpoint: refused, import: ended)
+      XCTAssertEqual(uploadActions(for: entry).map(\.title), ["Send Again"])
+    }
+  }
+
   func testACompletedImportOffersNoAction() {
     XCTAssertTrue(uploadActions(for: makeEntry(state: .confirmed, import: .importedComplete)).isEmpty)
   }

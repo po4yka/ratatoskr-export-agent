@@ -1,7 +1,7 @@
 import Foundation
 
 /// Reads an authenticated Platform operation without interpreting its private diagnostics.
-public protocol BackendOperationPolling {
+public protocol BackendOperationPolling: Sendable {
   func fetchOperation(_ operationID: UUID) async throws -> Data
 }
 
