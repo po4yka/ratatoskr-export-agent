@@ -14,7 +14,8 @@ The local macOS notifications of the agent. When a watched-item reminder is due 
 ## Import notices
 
 - A terminal import status gives one notice. The agent records the delivery after the system accepts the
-  notice, and never sends a second one for the same status.
+  notice, and never sends a second one for the same status. A new round of the
+  archive gets a notice of its own.
 - The agent tries only when it first sees the terminal status. A notice that could not go out then is not sent
   later.
 

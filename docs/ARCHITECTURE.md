@@ -386,6 +386,7 @@ The agent classifies every failed answer on the archive routes by route (XR-021 
 | Route | Answer | The agent |
 | --- | --- | --- |
 | any | `401` with `platform.auth.unauthenticated`, `403`, `413` | permanent (see above) |
+| any | `409` with `platform.ai_archive.cancelled` | end the upload as "Import cancelled"; only Send Again goes on |
 | `prepare`, `open` | `400`, `422`, `409` (`409` is the same idempotency key with another body) | permanent |
 | `prepare`, `open` | `404` (Edge has not observed the receiver yet) | retry with backoff, counted by the attempt bound |
 | `status`, `chunk`, `finalize` | `404` (Edge expired, failed or dropped the token) | reopen the session |

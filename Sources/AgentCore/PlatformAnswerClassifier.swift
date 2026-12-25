@@ -12,7 +12,7 @@ enum PlatformArchiveRoute: Sendable {
 /// Maps one failed Platform answer on the archive routes to the error the upload queue classifies
 /// (XR-021 CONTRACTS.md section R5-05 rule 1).
 ///
-/// Precedence: `401`, `403` and `413` keep their meaning; then the explicit route rows; then the `retryable`
+/// Precedence: `401`, `403` and `413` keep their meaning; then a cancelled import; then the explicit route rows; then the `retryable`
 /// member of the `ErrorEnvelope` when the body parses as one; then the status class (408, 429 and 5xx are
 /// retryable, every other 4xx is permanent). A retryable result carries `Retry-After` when the header is
 /// present. The route rows come before the envelope because Platform marks a 404 for a dead session
@@ -24,6 +24,7 @@ struct PlatformAnswerClassifier {
   }
 
   private static let storageFullCode = "platform.ai_archive.storage_full"
+  private static let cancelledCode = "platform.ai_archive.cancelled"
 
   let route: PlatformArchiveRoute
   let statusCode: Int
@@ -42,6 +43,7 @@ struct PlatformAnswerClassifier {
     case 401: return PlatformAuthVerdict.transportError(forUnauthorizedBody: body)
     case 403: return PlatformDeviceTransportError.refusedPermanently
     case 413: return PlatformDeviceTransportError.payloadTooLarge
+    case 409 where envelope?.code == Self.cancelledCode: return BlobReceiptTransportError.importCancelled
     case 400...599: return routeRule ?? envelopeOrStatusClass
     default: return PlatformDeviceTransportError.unavailable
     }
@@ -60,9 +62,11 @@ struct PlatformAnswerClassifier {
     }
   }
 
+  private var envelope: Envelope? { try? JSONDecoder().decode(Envelope.self, from: body) }
+
   private var envelopeOrStatusClass: any Error {
     let statusRetryable = statusCode == 408 || statusCode == 429 || statusCode >= 500
-    let envelope = try? JSONDecoder().decode(Envelope.self, from: body)
+    let envelope = self.envelope
     guard envelope?.retryable ?? statusRetryable else { return PlatformDeviceTransportError.refusedPermanently }
     return envelope?.code == Self.storageFullCode
       ? BlobReceiptTransportError.storageFull(retryAfter: retryAfter) : retryableError

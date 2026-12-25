@@ -64,6 +64,8 @@ public enum BlobReceiptTransportError: Error, Equatable, Sendable {
   /// The receiver has no room for the archive now; a later try can succeed.
   case storageFull(retryAfter: TimeInterval?)
   case expiredSession
+  /// The user stopped this import in another client.
+  case importCancelled
   case authentication
   case policy
   case validation

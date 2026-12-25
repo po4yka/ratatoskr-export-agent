@@ -9,17 +9,33 @@ The upload queue, the menu and the diagnostics read it.
   state can be skipped.
 - The journal appends and synchronizes each transition before a caller can see it. When an append fails, the
   journal removes the bytes that it already wrote, so that the next record starts on a line of its own.
-- The idempotency key is `ratatoskr-export-agent/sha256/<digest>`. It derives only from the SHA-256
-  digest and survives a restart. The journal holds one entry per digest and refuses a second one.
+- The idempotency key is `ratatoskr-export-agent/sha256/<digest>` in the first [round](#rounds), and the same
+  with `/round-<n>` in a later one. It derives only from the SHA-256 digest and the round, and survives a
+  restart. The journal holds one entry per digest and refuses a second one.
 - Every entry holds its route (`chatgpt` or `claude`), the bounded classification evidence and the
   folder policy. A transition that alters the digest, the key or any of these three is refused.
 - A queued or uploading entry also holds what a safe resume needs: the resumption token, the chunk
   size, the acknowledged chunk indices, the attempt and reopen counts, the next retry time, the control
   state and the failure reason.
 - An entry with a Platform operation also holds the operation id, the last valid status with its
-  observation time, and whether its terminal notice was delivered. An operation id never changes.
+  observation time, and whether its terminal notice was delivered. An operation id never changes
+  within a round.
 - The journal never holds archive bytes, credentials, backend diagnostics or the original source path.
   It holds the path of the managed copy, which is never sent or shown.
+
+## Rounds
+
+- A round is one sending of the archive to Platform. Each entry starts in round 1, and an entry without a stored
+  round is in round 1. Only the user starts the next one, with
+  [Send Again](durable-offline-upload-queue.md#send-again).
+- A new round keeps the id, the digest, the route and the managed copy. It adds 1 to the round, takes the key of
+  that round, sets the state to `queued`, and drops the operation id, the last status and everything about the
+  upload.
+- The journal accepts a new round only after an import that ended as failed, or after an upload that Platform
+  refused because the import was cancelled. A replay checks the same rule. An entry whose key does not belong to
+  its round is a safe stop.
+- Before the rounds, the agent did not know this record. Such an older version stops safely on a journal that
+  holds one.
 
 ## Recovery
 

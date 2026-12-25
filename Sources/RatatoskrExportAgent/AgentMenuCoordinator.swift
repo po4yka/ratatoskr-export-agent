@@ -6,7 +6,7 @@ import AppKit
 final class AgentMenuCoordinator: NSObject {
   private var settingsWindowController: SettingsWindowController?
   private var diagnosticsWindowController: DiagnosticsWindowController?
-  private var graph: ProductRuntimeGraph?
+  private(set) var graph: ProductRuntimeGraph?
   private let openUpdateURL: (URL) -> Bool
   private let presentUpdateFailure: () -> Void
 
@@ -54,38 +54,6 @@ final class AgentMenuCoordinator: NSObject {
 
   func install(graph: ProductRuntimeGraph) { self.graph = graph }
 
-  @objc
-  func pauseUploadSelected(_ sender: NSMenuItem) {
-    performUploadControl(sender) { queue, id in try await queue.pause(entryID: id) }
-  }
-
-  @objc
-  func retryUploadSelected(_ sender: NSMenuItem) {
-    performUploadControl(sender) { queue, id in try await queue.retryNow(entryID: id) }
-  }
-
-  @objc
-  func cancelUploadSelected(_ sender: NSMenuItem) {
-    performUploadControl(sender) { queue, id in try await queue.cancel(entryID: id) }
-  }
-
-  private func performUploadControl(
-    _ sender: NSMenuItem,
-    operation: @escaping @Sendable (UploadQueue, UUID) async throws -> Void
-  ) {
-    guard let queue = graph?.queue, let id = sender.representedObject as? UUID else {
-      presentUploadControlFailure()
-      return
-    }
-    Task {
-      do {
-        try await operation(queue, id)
-      } catch {
-        presentUploadControlFailure()
-      }
-    }
-  }
-
   private func refreshFolders() {
     guard let graph else { return }
     Task {
@@ -124,14 +92,6 @@ final class AgentMenuCoordinator: NSObject {
     alert.messageText = "Watched folder settings could not be loaded."
     alert.informativeText =
       "The stored settings document is invalid. Repair or remove it, then reopen Settings."
-    alert.alertStyle = .warning
-    alert.runModal()
-  }
-
-  private func presentUploadControlFailure() {
-    let alert = NSAlert()
-    alert.messageText = "The upload could not be updated."
-    alert.informativeText = "Refresh the menu and try again."
     alert.alertStyle = .warning
     alert.runModal()
   }

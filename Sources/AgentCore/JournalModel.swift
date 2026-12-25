@@ -27,6 +27,8 @@ public struct UploadCheckpoint: Codable, Equatable, Sendable {
     case sessionExpired = "session_expired"
     /// The only reason that an active entry can have, too: the retries go on.
     case serverStorageFull = "server_storage_full"
+    /// The user stopped the import in another client. Only Send Again goes on from here.
+    case importCancelled = "import_cancelled"
   }
 
   /// An opaque receiver token, absent until the digest-first session opens.
@@ -82,16 +84,23 @@ public struct ArchiveRouting: Codable, Equatable, Sendable {
 public struct JournalEntry: Codable, Equatable, Sendable {
   public let id: UUID
   public let fingerprint: ArchiveFingerprint
-  public let idempotencyKey: String
+  /// Which sending of the archive this is. The user starts each round after the first one.
+  public internal(set) var round: Int
+  public internal(set) var idempotencyKey: String
   public let routing: ArchiveRouting
-  public let state: JournalState
+  public internal(set) var state: JournalState
   /// The prepared Platform operation. Transfer may still be incomplete.
-  public let operationID: UUID?
-  public let uploadCheckpoint: UploadCheckpoint?
+  public internal(set) var operationID: UUID?
+  public internal(set) var uploadCheckpoint: UploadCheckpoint?
   /// The last verified Platform operation fact. It contains no backend diagnostic or archive content.
-  public let backendImport: BackendImportObservation?
+  public internal(set) var backendImport: BackendImportObservation?
   /// Agent-managed archive path. This local-only value is never sent or shown.
   public let managedArchivePath: String?
+
+  enum CodingKeys: String, CodingKey {
+    case id, fingerprint, round, idempotencyKey, routing, state
+    case operationID, uploadCheckpoint, backendImport, managedArchivePath
+  }
 
   public init(
     id: UUID,
@@ -102,7 +111,8 @@ public struct JournalEntry: Codable, Equatable, Sendable {
     operationID: UUID? = nil,
     uploadCheckpoint: UploadCheckpoint? = nil,
     backendImport: BackendImportObservation? = nil,
-    managedArchivePath: String? = nil
+    managedArchivePath: String? = nil,
+    round: Int = 1
   ) {
     self.id = id
     self.fingerprint = fingerprint
@@ -113,6 +123,7 @@ public struct JournalEntry: Codable, Equatable, Sendable {
     self.uploadCheckpoint = uploadCheckpoint
     self.backendImport = backendImport
     self.managedArchivePath = managedArchivePath
+    self.round = round
   }
 }
 
@@ -146,22 +157,5 @@ extension JournalState {
     default:
       false
     }
-  }
-}
-
-enum JournalIdentity {
-  static func isValid(_ fingerprint: ArchiveFingerprint) -> Bool {
-    fingerprint.byteSize >= 0 && fingerprint.sha256Hex.count == 64 &&
-      fingerprint.sha256Hex.allSatisfy { $0.isHexDigit && !$0.isUppercase }
-  }
-
-  static func idempotencyKey(for fingerprint: ArchiveFingerprint) -> String {
-    "ratatoskr-export-agent/sha256/\(fingerprint.sha256Hex)"
-  }
-
-  static func matches(_ entry: JournalEntry) -> Bool {
-    isValid(entry.fingerprint) && entry.idempotencyKey == idempotencyKey(for: entry.fingerprint) &&
-      entry.routing.classification.provider.rawValue == entry.routing.provider.rawValue &&
-      (entry.uploadCheckpoint == nil || (entry.uploadCheckpoint!.chunkSizeBytes > 0 && entry.uploadCheckpoint!.attemptCount >= 0))
   }
 }

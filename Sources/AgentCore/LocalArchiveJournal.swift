@@ -77,17 +77,9 @@ public final class LocalArchiveJournal: @unchecked Sendable {
   }
 
   private static func recovered(_ entry: JournalEntry) -> JournalEntry {
-    JournalEntry(
-      id: entry.id,
-      fingerprint: entry.fingerprint,
-      idempotencyKey: entry.idempotencyKey,
-      routing: entry.routing,
-      state: .queued,
-      operationID: entry.operationID,
-      uploadCheckpoint: entry.uploadCheckpoint,
-      backendImport: entry.backendImport,
-      managedArchivePath: entry.managedArchivePath
-    )
+    var recovered = entry
+    recovered.state = .queued
+    return recovered
   }
 
   func compactIfNeeded() throws {
