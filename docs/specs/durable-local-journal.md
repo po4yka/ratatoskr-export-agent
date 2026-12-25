@@ -31,11 +31,11 @@ The upload queue, the menu and the diagnostics read it.
 - A new round keeps the id, the digest, the route and the managed copy. It adds 1 to the round, takes the key of
   that round, sets the state to `queued`, and drops the operation id, the last status and everything about the
   upload.
-- The journal accepts a new round only after an import that ended as failed, or after an upload that Platform
+- The journal accepts a new round only after an import that ended as failed or cancelled, or after an upload that Platform
   refused because the import was cancelled. A replay checks the same rule. An entry whose key does not belong to
   its round is a safe stop.
-- Before the rounds, the agent did not know this record. Such an older version stops safely on a journal that
-  holds one.
+- An older version that does not know a new round, or the import status `cancelled`, stops safely on a journal
+  that holds one.
 
 ## Recovery
 

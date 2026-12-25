@@ -14,7 +14,8 @@ public enum ImportStatusMenuProjection {
 
   private static func title(for entry: JournalEntry) -> String {
     let localID = Self.localID(of: entry)
-    if entry.state == .queued, let checkpoint = entry.uploadCheckpoint {
+    let ended = entry.backendImport?.presentation.endedWithoutResult == true
+    if !ended, entry.state == .queued, let checkpoint = entry.uploadCheckpoint {
       if checkpoint.control == .failed { return "\(localID): \(failedUploadTitle(checkpoint.failureReason))" }
       if checkpoint.control == .active, checkpoint.failureReason == .serverStorageFull {
         return "\(localID): Waiting: the server has no room for this archive"
@@ -59,8 +60,10 @@ public enum ImportStatusMenuProjection {
       "Imported complete"
     case .importedWithGaps:
       "Imported with gaps"
-    case .failed, .cancelled:
+    case .failed:
       "Import failed"
+    case .cancelled:
+      "Import cancelled"
     case .unverified:
       "Import status unverified"
     }

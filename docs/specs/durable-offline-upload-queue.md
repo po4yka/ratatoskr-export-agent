@@ -76,6 +76,17 @@ finds every chunk received, sends none of them again and asks `finalize` again. 
   next one.
 - The only action for the entry is [Send Again](#send-again). Retry Now would ask the cancelled operation again.
 
+## An operation that ended
+
+- When Platform says that the operation of an entry ended as `failed` or `cancelled`, only [Send Again](#send-again)
+  goes on, wherever the agent learned it.
+- After an upload fails for good, for any reason but a cancelled import, and the entry has an operation id, the queue
+  asks `GET /v1/operations/{id}` once. The status of the answer to the upload is not enough, because a `4xx` can also
+  come from an operation that still waits.
+- `failed` or `cancelled` becomes the [import status](backend-import-status.md) of the entry, and its row says "Import
+  failed" or "Import cancelled". Any other status, an invalid answer or no answer changes nothing: the row stays
+  "Upload failed" with Retry Now.
+
 ## Which 401 costs the pairing
 
 - Only a `401` whose body is an error envelope with the code `platform.auth.unauthenticated` rejects the
@@ -130,7 +141,8 @@ finds every chunk received, sends none of them again and asks `finalize` again. 
 - Pause and cancel stop further requests. The preserved archive stays.
 - Retry Now makes the entry eligible at once, with a fresh attempt and reopen budget and no failure
   reason.
-- "Uploads" offers Retry Now for a paused or failed entry, but not after a cancelled import.
+- "Uploads" offers Retry Now for a paused or failed entry, but not after a cancelled import
+  or an operation that ended.
 - The menu row of a failed entry names the reason: "Upload failed (retries exhausted)", "Upload failed
   (session expired)" or "Upload failed (the server has no room for this archive)".
 
@@ -138,8 +150,8 @@ finds every chunk received, sends none of them again and asks `finalize` again. 
 
 - Send Again starts a new [round](durable-local-journal.md#rounds) of the same archive, with a new idempotency key
   and so a new operation. Without a new key, Platform would give the ended operation back.
-- It is offered for an import that ended as `failed` or `cancelled`, and for an upload that ended because the import
-  was cancelled. A running import, an import with a result and an import with an unverified result do not have it.
+- It is offered for an operation that [ended](#an-operation-that-ended) as `failed` or `cancelled`, before or after the
+  end of the upload, and for an upload that ended because the import was cancelled. A running import, an import with a result and an import with an unverified result do not have it.
 - Only the user starts it. The agent never sends an archive again by itself.
 - The archive waits as `queued` with a fresh attempt and reopen budget, and the next pass sends it. Every repeat of a
   request within the round has the key of the round. A session that replaces a dead one adds `/session-<n>` to it.

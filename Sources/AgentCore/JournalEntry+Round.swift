@@ -18,14 +18,19 @@ extension JournalEntry {
     )
   }
 
-  /// The user stopped the import in another client while this entry still uploaded.
-  var isCancelledUpload: Bool {
+  /// The user stopped the import in another client. An upload can learn it before a poll does.
+  var isCancelledImport: Bool {
+    backendImport?.presentation == .cancelled || isCancelledUpload
+  }
+
+  private var isCancelledUpload: Bool {
     state == .queued && uploadCheckpoint?.control == .failed && uploadCheckpoint?.failureReason == .importCancelled
   }
 
   /// The import ended without a result, so a new round cannot make a second import.
   var canSendAgain: Bool {
-    isCancelledUpload || ((state == .uploaded || state == .confirmed) && backendImport?.presentation == .failed)
+    guard [.queued, .uploaded, .confirmed].contains(state) else { return false }
+    return isCancelledUpload || backendImport?.presentation.endedWithoutResult == true
   }
 
   /// The same archive at the start of its next round, or nil when this round has not ended without a result.

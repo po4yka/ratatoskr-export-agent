@@ -66,6 +66,7 @@ extension UploadQueue {
       try await transfer(entry)
     } catch {
       recordFailure(entryID: entry.id, error: error, now: time(in: pass))
+      await recordEndedOperation(entryID: entry.id, now: time(in: pass))
     }
     running[entry.id] = nil
     requestedControls[entry.id] = nil
