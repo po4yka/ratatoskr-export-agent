@@ -10,6 +10,7 @@ operation answers. The user sees it as one menu row per archive.
 | none, before the upload | `archived` (local) | Archived locally |
 | none, while the server [has no room](durable-offline-upload-queue.md#the-server-has-no-room) | `archived` (local) | Waiting: the server has no room for this archive |
 | none, during the upload | `uploading` (local) | Uploading |
+| none, the upload ended because the import was [cancelled](durable-offline-upload-queue.md#an-import-that-was-cancelled) | `archived` (local) | Import cancelled |
 | `accepted`, `queued`, `running` | `processing` | Processing |
 | `succeeded` or `partially_succeeded`, valid summary, `completeness` is `complete` | `importedComplete` | Imported complete |
 | the same, any other valid completeness | `importedWithGaps`, with the reported gap count | Imported with gaps |
@@ -31,7 +32,8 @@ operation answers. The user sees it as one menu row per archive.
   row shows that time as "last known".
 - When a poll is unreachable or its answer is invalid, the stored observation stays as it is. The agent
   never invents a newer processing, complete, partial or failed state.
-- A terminal status never changes to another status. An answer with an older `status_changed_at` than
+- A terminal status never changes to another status within a round. After a failed or cancelled import, the user can
+  start a new round with [Send Again](durable-offline-upload-queue.md#send-again), which starts without a status. An answer with an older `status_changed_at` than
   the stored one, or with none when one is stored, is ignored.
 
 ## Where the status appears

@@ -159,6 +159,7 @@ The agent classifies every failed answer by route (XR-021 CONTRACTS.md section R
 | Route | Answer | The agent |
 | --- | --- | --- |
 | any | `401` with `platform.auth.unauthenticated`, `403`, `413` | permanent (see above) |
+| any | `409` with `platform.ai_archive.cancelled` | end the upload as "Import cancelled"; only Send Again goes on |
 | `prepare`, `open` | `400`, `422`, `409` (`409` is the same idempotency key with another body) | permanent |
 | `prepare`, `open` | `404` (Edge has not observed the receiver yet) | retry with backoff, counted by the attempt bound |
 | `status`, `chunk`, `finalize` | `404` (Edge expired, failed or dropped the token) | reopen the session |
@@ -237,7 +238,7 @@ the plugin (workspace change `add-notes-vault-connections`, OBS-023).
 
 ## Duplicate handling
 
-The archive hash is the primary duplicate identity. The journal holds one entry per hash, so a known archive is not queued again, and the idempotency key derives from the hash, so a repeated request does not start a second import.
+The archive hash is the primary duplicate identity. The journal holds one entry per hash, so a known archive is not queued again by itself, and the idempotency key derives from the hash, so a repeated request does not start a second import. After an import that failed or was cancelled, Send Again in the Uploads menu starts a new round of the same entry with a key of its own (`<digest key>/round-<n>`).
 
 Intended outcomes:
 

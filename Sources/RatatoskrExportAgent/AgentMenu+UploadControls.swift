@@ -13,7 +13,7 @@ extension AgentMenu {
   static func uploadControls(
     status: UploadQueueStatus, coordinator: AgentMenuCoordinator
   ) -> NSMenuItem? {
-    let actionable = status.items.filter { $0.canPause || $0.canRetry || $0.canCancel }
+    let actionable = status.items.filter { $0.canPause || $0.canRetry || $0.canCancel || $0.canSendAgain }
     guard !actionable.isEmpty else { return nil }
     let item = NSMenuItem(title: "Uploads", action: nil, keyEquivalent: "")
     item.tag = uploadControlsItemTag
@@ -47,6 +47,12 @@ extension AgentMenu {
     if upload.canRetry {
       menu.addItem(uploadAction(
         title: "Retry Now", action: #selector(AgentMenuCoordinator.retryUploadSelected(_:)),
+        uploadID: upload.id, coordinator: coordinator
+      ))
+    }
+    if upload.canSendAgain {
+      menu.addItem(uploadAction(
+        title: "Send Again", action: #selector(AgentMenuCoordinator.sendAgainSelected(_:)),
         uploadID: upload.id, coordinator: coordinator
       ))
     }

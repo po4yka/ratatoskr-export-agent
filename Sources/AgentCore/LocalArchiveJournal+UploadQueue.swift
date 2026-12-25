@@ -10,17 +10,9 @@ public extension LocalArchiveJournal {
     guard previous.state == .uploading else {
       throw LocalJournalError.invalidTransition(from: previous.state, nextState: .queued)
     }
-    let entry = JournalEntry(
-      id: previous.id,
-      fingerprint: previous.fingerprint,
-      idempotencyKey: previous.idempotencyKey,
-      routing: previous.routing,
-      state: .queued,
-      operationID: previous.operationID,
-      uploadCheckpoint: upload,
-      backendImport: previous.backendImport,
-      managedArchivePath: previous.managedArchivePath
-    )
+    var entry = previous
+    entry.state = .queued
+    entry.uploadCheckpoint = upload
     try persist(.recovery(entry))
     projection[entry.id] = entry
     try compactIfNeeded()

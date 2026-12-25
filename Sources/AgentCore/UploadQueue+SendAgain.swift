@@ -8,7 +8,16 @@ public enum SendAgainError: Error, Equatable, Sendable {
 }
 
 public extension UploadQueue {
-  func sendAgain(entryID _: UUID) throws {
-    throw SendAgainError.notEnded
+  /// Starts a new round of an archive whose import ended without a result: a new key, and so a new operation. Only the
+  /// user calls it. The next pass sends the archive.
+  func sendAgain(entryID: UUID) throws {
+    guard let entry = journal.entries.first(where: { $0.id == entryID }), entry.canSendAgain else {
+      throw SendAgainError.notEnded
+    }
+    guard let path = entry.managedArchivePath, FileManager.default.fileExists(atPath: path) else {
+      throw SendAgainError.archiveMissing
+    }
+    _ = try journal.beginNextRound(entryID: entryID)
+    publishStatus()
   }
 }

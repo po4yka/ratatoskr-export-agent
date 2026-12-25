@@ -37,6 +37,7 @@ status menu. The transfer itself is in
 | --- | --- | --- |
 | any | `401` | see [the pairing](#which-401-costs-the-pairing) |
 | any | `403`, `413` | permanent |
+| any | `409` `platform.ai_archive.cancelled` | the import is [cancelled](#an-import-that-was-cancelled) |
 | `prepare`, `open` | `400`, `409`, `422` | permanent |
 | `prepare`, `open` | `404` | retryable |
 | `status`, `chunk`, `finalize` | `404` | the session is gone |
@@ -65,6 +66,15 @@ finds every chunk received, sends none of them again and asks `finalize` again. 
   with the next successful `open` or with another kind of failure.
 - When the attempts run out, the row says "Upload failed (the server has no room for this archive)". The user
   frees room on the server and chooses Retry Now.
+
+## An import that was cancelled
+
+- The user can cancel an import in another client while the agent still uploads. Platform then answers `409` with
+  the code `platform.ai_archive.cancelled`.
+- The upload ends at once with the reason `import_cancelled`, and no request follows. The row of the archive says
+  "Import cancelled". The entry does not count as an upload that needs attention, and the queue goes on with the
+  next one.
+- The only action for the entry is [Send Again](#send-again). Retry Now would ask the cancelled operation again.
 
 ## Which 401 costs the pairing
 
@@ -120,5 +130,18 @@ finds every chunk received, sends none of them again and asks `finalize` again. 
 - Pause and cancel stop further requests. The preserved archive stays.
 - Retry Now makes the entry eligible at once, with a fresh attempt and reopen budget and no failure
   reason.
+- "Uploads" offers Retry Now for a paused or failed entry, but not after a cancelled import.
 - The menu row of a failed entry names the reason: "Upload failed (retries exhausted)", "Upload failed
   (session expired)" or "Upload failed (the server has no room for this archive)".
+
+## Send Again
+
+- Send Again starts a new [round](durable-local-journal.md#rounds) of the same archive, with a new idempotency key
+  and so a new operation. Without a new key, Platform would give the ended operation back.
+- It is offered for an import that ended as `failed` or `cancelled`, and for an upload that ended because the import
+  was cancelled. A running import, an import with a result and an import with an unverified result do not have it.
+- Only the user starts it. The agent never sends an archive again by itself.
+- The archive waits as `queued` with a fresh attempt and reopen budget, and the next pass sends it. Every repeat of a
+  request within the round has the key of the round. A session that replaces a dead one adds `/session-<n>` to it.
+- When the managed copy is gone, nothing changes and the user sees "This archive cannot be sent again. The copy that
+  the agent kept of it is gone."

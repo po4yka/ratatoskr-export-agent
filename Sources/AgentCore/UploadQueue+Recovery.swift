@@ -62,6 +62,10 @@ extension UploadQueue {
       return retryCheckpoint(from: checkpoint, at: now, retryAfter: retryAfter, reason: .serverStorageFull)
     case BlobReceiptTransportError.expiredSession:
       return reopenCheckpoint(from: checkpoint, at: now)
+    case BlobReceiptTransportError.importCancelled:
+      next.control = .failed
+      next.failureReason = .importCancelled
+      next.nextRetryAt = nil
     case is CancellationError:
       next.nextRetryAt = now
     default:

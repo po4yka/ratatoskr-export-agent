@@ -10,6 +10,15 @@ public struct UploadQueueItemStatus: Equatable, Sendable {
   public let canCancel: Bool
   /// The import of this archive ended without a result, and the user may start a new round.
   public let canSendAgain: Bool
+
+  static func endedImport(_ entry: JournalEntry) -> UploadQueueItemStatus {
+    let outcome = entry.isCancelledUpload ? "Import cancelled" : "Import failed"
+    return UploadQueueItemStatus(
+      id: entry.id,
+      title: "\(ImportStatusMenuProjection.localID(of: entry)): \(outcome)",
+      canPause: false, canRetry: false, canCancel: false, canSendAgain: true
+    )
+  }
 }
 
 /// Privacy-safe projection used by UI surfaces; it never contains paths or digests.
@@ -34,7 +43,7 @@ public struct UploadQueueStatus: Equatable, Sendable {
     }
     activeTotalBytes = activeEntries.reduce(0) { $0 + $1.fingerprint.byteSize }
     pausedCount = entries.filter { $0.uploadCheckpoint?.control == .paused }.count
-    failedCount = entries.filter { $0.uploadCheckpoint?.control == .failed }.count
+    failedCount = entries.filter { $0.uploadCheckpoint?.control == .failed && !$0.isCancelledUpload }.count
     queuedCount =
       entries.filter {
         $0.state == .queued && ($0.uploadCheckpoint?.control ?? .active) == .active
@@ -45,6 +54,7 @@ public struct UploadQueueStatus: Equatable, Sendable {
           && ($0.uploadCheckpoint?.nextRetryAt ?? now) > now
       }.count
     items = entries.compactMap { entry in
+      if entry.canSendAgain { return UploadQueueItemStatus.endedImport(entry) }
       guard entry.state == .queued || (entry.state == .uploading && !unsaved.contains(entry.id)) else { return nil }
       let control = entry.uploadCheckpoint?.control ?? .active
       guard control != .cancelled else { return nil }

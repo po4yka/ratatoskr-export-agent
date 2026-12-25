@@ -32,12 +32,8 @@ extension LocalArchiveJournal {
     guard previous.state.allowsTransition(toward: state) else {
       throw LocalJournalError.invalidTransition(from: previous.state, nextState: state)
     }
-    let entry = JournalEntry(
-      id: previous.id, fingerprint: previous.fingerprint,
-      idempotencyKey: previous.idempotencyKey, routing: previous.routing, state: state,
-      operationID: previous.operationID, uploadCheckpoint: previous.uploadCheckpoint,
-      backendImport: previous.backendImport, managedArchivePath: previous.managedArchivePath
-    )
+    var entry = previous
+    entry.state = state
     try persist(.transition(entry))
     projection[entry.id] = entry
     try compactIfNeeded()
@@ -52,13 +48,24 @@ extension LocalArchiveJournal {
     guard previous.state == .queued || previous.state == .uploading else {
       throw LocalJournalError.invalidTransition(from: previous.state, nextState: previous.state)
     }
-    let entry = JournalEntry(
-      id: previous.id, fingerprint: previous.fingerprint,
-      idempotencyKey: previous.idempotencyKey, routing: previous.routing,
-      state: previous.state, operationID: previous.operationID, uploadCheckpoint: upload,
-      backendImport: previous.backendImport, managedArchivePath: previous.managedArchivePath
-    )
+    var entry = previous
+    entry.uploadCheckpoint = upload
     try persist(.checkpoint(entry))
+    projection[entry.id] = entry
+    try compactIfNeeded()
+    return entry
+  }
+
+  /// Starts the next round of an entry whose import ended without a result.
+  @discardableResult
+  func beginNextRound(entryID: UUID) throws -> JournalEntry {
+    lock.lock()
+    defer { lock.unlock() }
+    guard let previous = projection[entryID] else { throw LocalJournalError.missingEntry }
+    guard let entry = previous.nextRound else {
+      throw LocalJournalError.invalidTransition(from: previous.state, nextState: .queued)
+    }
+    try persist(.newRound(entry))
     projection[entry.id] = entry
     try compactIfNeeded()
     return entry

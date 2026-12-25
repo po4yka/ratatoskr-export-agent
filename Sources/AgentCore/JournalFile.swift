@@ -7,6 +7,7 @@ enum JournalRecordKind: String, Codable {
   case checkpoint
   case backendObservation
   case operationBinding
+  case newRound
   case snapshot
 }
 
@@ -33,6 +34,10 @@ struct JournalRecord: Codable {
 
   static func operationBinding(_ entry: JournalEntry) -> JournalRecord {
     JournalRecord(kind: .operationBinding, entry: entry, entries: nil)
+  }
+
+  static func newRound(_ entry: JournalEntry) -> JournalRecord {
+    JournalRecord(kind: .newRound, entry: entry, entries: nil)
   }
 
   static func snapshot(_ entries: [JournalEntry]) -> JournalRecord {
@@ -103,7 +108,7 @@ enum JournalFile {
       throw LocalJournalError.safeStop(.impossibleTransition)
     }
     guard let previous = projection[entry.id] else {
-      guard record.kind == .transition, entry.state == .discovered,
+      guard record.kind == .transition, entry.state == .discovered, entry.round == 1,
             !projection.values.contains(where: { $0.fingerprint == entry.fingerprint })
       else {
         throw LocalJournalError.safeStop(.impossibleTransition)
@@ -111,27 +116,34 @@ enum JournalFile {
       projection[entry.id] = entry
       return
     }
-    let keepsIdentity = previous.fingerprint == entry.fingerprint &&
-      previous.idempotencyKey == entry.idempotencyKey && previous.routing == entry.routing
-    let normalTransition = record.kind == .transition &&
-      previous.state.allowsTransition(toward: entry.state)
-    let recoveryTransition = record.kind == .recovery && previous.state == .uploading &&
-      entry.state == .queued
-    let checkpointTransition = record.kind == .checkpoint && previous.state == entry.state &&
-      (entry.state == .queued || entry.state == .uploading)
-    let operationBinding = record.kind == .operationBinding && previous.state == entry.state &&
-      previous.operationID == nil && entry.operationID != nil &&
-      previous.uploadCheckpoint == entry.uploadCheckpoint && previous.backendImport == entry.backendImport
-    let backendObservation = record.kind == .backendObservation && previous.state == entry.state &&
-      previous.uploadCheckpoint == entry.uploadCheckpoint &&
-      (previous.operationID == entry.operationID || previous.operationID == nil) &&
-      isValidBackendObservationTransition(from: previous.backendImport, to: entry.backendImport)
-    guard keepsIdentity,
-          normalTransition || recoveryTransition || checkpointTransition || operationBinding || backendObservation
-    else {
+    guard isAllowed(record.kind, from: previous, to: entry) else {
       throw LocalJournalError.safeStop(.impossibleTransition)
     }
     projection[entry.id] = entry
+  }
+
+  private static func isAllowed(
+    _ kind: JournalRecordKind, from previous: JournalEntry, to entry: JournalEntry
+  ) -> Bool {
+    // Only a new round changes the key and drops the operation.
+    if kind == .newRound { return entry == previous.nextRound }
+    let keepsIdentity = previous.fingerprint == entry.fingerprint &&
+      previous.idempotencyKey == entry.idempotencyKey && previous.routing == entry.routing
+    let normalTransition = kind == .transition &&
+      previous.state.allowsTransition(toward: entry.state)
+    let recoveryTransition = kind == .recovery && previous.state == .uploading &&
+      entry.state == .queued
+    let checkpointTransition = kind == .checkpoint && previous.state == entry.state &&
+      (entry.state == .queued || entry.state == .uploading)
+    let operationBinding = kind == .operationBinding && previous.state == entry.state &&
+      previous.operationID == nil && entry.operationID != nil &&
+      previous.uploadCheckpoint == entry.uploadCheckpoint && previous.backendImport == entry.backendImport
+    let backendObservation = kind == .backendObservation && previous.state == entry.state &&
+      previous.uploadCheckpoint == entry.uploadCheckpoint &&
+      (previous.operationID == entry.operationID || previous.operationID == nil) &&
+      isValidBackendObservationTransition(from: previous.backendImport, to: entry.backendImport)
+    return keepsIdentity &&
+      (normalTransition || recoveryTransition || checkpointTransition || operationBinding || backendObservation)
   }
 
   private static func applySnapshot(_ record: JournalRecord, to projection: inout [UUID: JournalEntry]) throws {

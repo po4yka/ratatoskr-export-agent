@@ -7,8 +7,13 @@ public enum ImportStatusMenuProjection {
     entries.map(title(for:)).sorted()
   }
 
+  /// The local id that tells the rows apart without a name or a digest.
+  static func localID(of entry: JournalEntry) -> String {
+    String(entry.id.uuidString.prefix(8)).lowercased()
+  }
+
   private static func title(for entry: JournalEntry) -> String {
-    let localID = String(entry.id.uuidString.prefix(8)).lowercased()
+    let localID = Self.localID(of: entry)
     if entry.state == .queued, let checkpoint = entry.uploadCheckpoint {
       if checkpoint.control == .failed { return "\(localID): \(failedUploadTitle(checkpoint.failureReason))" }
       if checkpoint.control == .active, checkpoint.failureReason == .serverStorageFull {
@@ -28,7 +33,8 @@ public enum ImportStatusMenuProjection {
     case .retriesExhausted: "Upload failed (retries exhausted)"
     case .sessionExpired: "Upload failed (session expired)"
     case .serverStorageFull: "Upload failed (the server has no room for this archive)"
-    case .importCancelled, nil: "Upload failed"
+    case .importCancelled: "Import cancelled"
+    case nil: "Upload failed"
     }
   }
 
