@@ -8,6 +8,8 @@ public enum BackendImportPresentation: Equatable, Codable, Sendable {
   case importedComplete
   case importedWithGaps(gapCount: Int)
   case failed
+  /// The user stopped the import.
+  case cancelled
   case unverified
 }
 
@@ -15,7 +17,7 @@ public extension BackendImportPresentation {
   /// Whether this projection represents an outcome that cannot progress further.
   var isTerminal: Bool {
     switch self {
-    case .importedComplete, .importedWithGaps, .failed, .unverified:
+    case .importedComplete, .importedWithGaps, .failed, .cancelled, .unverified:
       true
     case .archived, .uploading, .processing:
       false

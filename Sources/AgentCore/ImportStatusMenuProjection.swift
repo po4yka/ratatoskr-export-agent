@@ -59,7 +59,7 @@ public enum ImportStatusMenuProjection {
       "Imported complete"
     case .importedWithGaps:
       "Imported with gaps"
-    case .failed:
+    case .failed, .cancelled:
       "Import failed"
     case .unverified:
       "Import status unverified"
