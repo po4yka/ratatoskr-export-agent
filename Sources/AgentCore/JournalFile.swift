@@ -126,7 +126,7 @@ enum JournalFile {
     _ kind: JournalRecordKind, from previous: JournalEntry, to entry: JournalEntry
   ) -> Bool {
     // Only a new round changes the key and drops the operation.
-    if kind == .newRound { return entry == previous.nextRound }
+    if kind == .newRound { return entry.beginsRound(after: previous) }
     let keepsIdentity = previous.fingerprint == entry.fingerprint &&
       previous.idempotencyKey == entry.idempotencyKey && previous.routing == entry.routing
     let normalTransition = kind == .transition &&

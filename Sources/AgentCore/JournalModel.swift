@@ -41,6 +41,8 @@ public struct UploadCheckpoint: Codable, Equatable, Sendable {
   /// How many times Platform dropped the session and the entry opened a new one.
   public internal(set) var sessionReopens: Int
   public internal(set) var failureReason: FailureReason?
+  /// How many rounds in a row the agent began by itself. Absent for none.
+  public internal(set) var automaticRounds: Int?
 
   public init(
     resumptionToken: String? = nil,
@@ -50,7 +52,8 @@ public struct UploadCheckpoint: Codable, Equatable, Sendable {
     nextRetryAt: Date? = nil,
     control: Control = .active,
     sessionReopens: Int = 0,
-    failureReason: FailureReason? = nil
+    failureReason: FailureReason? = nil,
+    automaticRounds: Int? = nil
   ) {
     self.resumptionToken = resumptionToken
     self.chunkSizeBytes = chunkSizeBytes
@@ -60,6 +63,7 @@ public struct UploadCheckpoint: Codable, Equatable, Sendable {
     self.control = control
     self.sessionReopens = sessionReopens
     self.failureReason = failureReason
+    self.automaticRounds = automaticRounds
   }
 }
 

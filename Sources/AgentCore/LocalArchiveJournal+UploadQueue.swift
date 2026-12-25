@@ -37,6 +37,7 @@ public extension LocalArchiveJournal {
       next.nextRetryAt = now
       next.attemptCount = 0
       next.sessionReopens = 0
+      next.automaticRounds = nil
       next.failureReason = nil
     }
     return try self.checkpoint(entryID: entryID, upload: next)

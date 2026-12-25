@@ -57,10 +57,8 @@ public final class BackendImportRuntimeComponent: OperationalRuntimeComponent, @
   public func start() async {}
 
   public func reconcile() async {
-    let candidates = journal.entries.filter {
-      $0.operationID != nil && $0.state == .uploaded
-        && $0.backendImport?.presentation.isTerminal != true
-    }
+    // The queue can already know the end of an uploaded entry. It still needs its notice and its last state.
+    let candidates = journal.entries.filter { $0.operationID != nil && $0.state == .uploaded }
     for entry in candidates {
       if let updated = await poller.refresh(entryID: entry.id),
         updated.backendImport?.presentation.isTerminal == true

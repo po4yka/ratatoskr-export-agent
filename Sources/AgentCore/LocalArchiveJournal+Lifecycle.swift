@@ -59,10 +59,20 @@ extension LocalArchiveJournal {
   /// Starts the next round of an entry whose import ended without a result.
   @discardableResult
   func beginNextRound(entryID: UUID) throws -> JournalEntry {
+    try beginRound(entryID: entryID) { $0.nextRound }
+  }
+
+  /// Starts the next round of a running upload whose operation is over. One record, so a crash leaves no half of it.
+  @discardableResult
+  func beginAutomaticRound(entryID: UUID, chunkSizeBytes: Int) throws -> JournalEntry {
+    try beginRound(entryID: entryID) { $0.nextAutomaticRound(chunkSizeBytes: chunkSizeBytes) }
+  }
+
+  private func beginRound(entryID: UUID, next: (JournalEntry) -> JournalEntry?) throws -> JournalEntry {
     lock.lock()
     defer { lock.unlock() }
     guard let previous = projection[entryID] else { throw LocalJournalError.missingEntry }
-    guard let entry = previous.nextRound else {
+    guard let entry = next(previous) else {
       throw LocalJournalError.invalidTransition(from: previous.state, nextState: .queued)
     }
     try persist(.newRound(entry))

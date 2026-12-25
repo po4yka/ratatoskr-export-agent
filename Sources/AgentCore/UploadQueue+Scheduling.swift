@@ -64,6 +64,8 @@ extension UploadQueue {
   private func process(_ entry: JournalEntry, in pass: UploadPass) async {
     do {
       try await transfer(entry)
+    } catch BlobReceiptTransportError.operationEnded {
+      await goOnAfterEnd(entryID: entry.id, now: { self.time(in: pass) })
     } catch {
       recordFailure(entryID: entry.id, error: error, now: time(in: pass))
       await recordEndedOperation(entryID: entry.id, now: time(in: pass))
